@@ -55,6 +55,7 @@ export function speakCallout(text: string, opts?: { interrupt?: boolean; rate?: 
   if (isVoiceMuted()) return;
   const synth = window.speechSynthesis;
   try {
+    if (synth.paused) synth.resume();
     if (opts?.interrupt !== false) synth.cancel();
     const utter = new SpeechSynthesisUtterance(text);
     const voice = pickBestVoice();
@@ -78,11 +79,17 @@ export function announceMove(
   opts?: { lastCardBy?: string | null; winner?: string | null; iWon?: boolean },
 ) {
   if (opts?.winner) {
-    speakCallout(opts.iWon ? "Check up! You win!" : `Check up! ${opts.winner} wins!`, {
-      interrupt: true,
-      rate: 1.04,
-      pitch: 1.06,
-    });
+    const cleanWinner = opts.winner.replace(/\s+AI$/, "");
+    speakCallout(
+      opts.iWon
+        ? `Check up! ${cleanWinner} don win! Congratulations!`
+        : `Check up! ${opts.winner} takes the crown!`,
+      {
+        interrupt: true,
+        rate: 1.0,
+        pitch: 1.08,
+      },
+    );
     return;
   }
 

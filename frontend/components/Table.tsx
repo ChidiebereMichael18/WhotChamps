@@ -46,6 +46,8 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
   const [whot, setWhot] = useState<number | null>(null);
   const [botDiff, setBotDiff] = useState<Difficulty>("hard");
   const [copied, setCopied] = useState(false);
+  const [shareState, setShareState] = useState<"idle" | "copied" | "shared">("idle");
+  const [confettiKey, setConfettiKey] = useState(0);
   const [hintsLeft, setHintsLeft] = useState(MAX_HINTS);
   const [hintTarget, setHintTarget] = useState<HintTarget>(null);
   const [shakeIdx, setShakeIdx] = useState<number | null>(null);
@@ -175,6 +177,53 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
     }).catch(() => {});
   }
 
+  async function shareInvite() {
+    playClickSound();
+    const url = typeof window !== "undefined" ? window.location.origin : "";
+    const text = `Join my Whot Champions table! Room code: ${s.code}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: "Whot Champions", text, url });
+        return;
+      }
+    } catch {
+      // user cancelled or share unavailable — fallback to clipboard
+    }
+    navigator.clipboard?.writeText(`${text} ${url}`).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    }).catch(() => {});
+  }
+
+  async function shareResult() {
+    playClickSound();
+    const url = typeof window !== "undefined" ? window.location.origin : "";
+    const ptsText = iWon && s.lastPoints && s.lastPoints > 0 ? ` (+${s.lastPoints} pts)` : "";
+    const text = iWon
+      ? `🏆 Check up! I just won on Whot Champions as ${s.winner}${ptsText}! Think you can beat me?`
+      : `🎲 ${s.winner} just checked up on Whot Champions! Come play a rematch!`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: "Whot Champions", text, url });
+        setShareState("shared");
+        setTimeout(() => setShareState("idle"), 2000);
+        return;
+      }
+    } catch {
+      // fallback to clipboard copy
+    }
+    navigator.clipboard?.writeText(`${text} ${url}`).then(() => {
+      setShareState("copied");
+      setTimeout(() => setShareState("idle"), 2000);
+    }).catch(() => {});
+  }
+
+  function replayConfetti() {
+    playWinSound();
+    setConfettiKey((k) => k + 1);
+    announceMove(s.log, { winner: s.winner, iWon });
+  }
+
   function handleMarket() {
     if (!mine) return;
     setHintTarget(null);
@@ -237,7 +286,7 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
 
   return (
     <div className="game-wrap">
-      <Confetti active={Boolean(s.winner)} />
+      <Confetti key={confettiKey} active={Boolean(s.winner)} />
 
       {/* Player Seats Bar */}
       <div className="seats-bar">
@@ -355,9 +404,14 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
           <div className="waiting-box">
             <div className="waiting-label">Room Code</div>
             <div className="room-code">{s.code}</div>
-            <button type="button" className="btn btn-gold" onClick={copyCode}>
-              {copied ? "Copied!" : "Copy code"}
-            </button>
+            <div className="waiting-actions">
+              <button type="button" className="btn btn-gold" onClick={copyCode}>
+                {copied ? "Copied!" : "Copy code"}
+              </button>
+              <button type="button" className="btn btn-ghost" onClick={shareInvite}>
+                📤 Share invite
+              </button>
+            </div>
             <p className="waiting-sub">Share with friends (2–4 players) or add an AI challenger below.</p>
           </div>
         )}
@@ -572,6 +626,25 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
                 onClick={() => { playClickSound(); act({ act: "start" }); }}
               >
                 Play again
+              </button>
+              <button
+                type="button"
+                className="btn btn-gold"
+                onClick={shareResult}
+              >
+                {shareState === "copied"
+                  ? "Copied!"
+                  : shareState === "shared"
+                    ? "Shared!"
+                    : "📤 Share win"}
+              </button>
+              <button
+                type="button"
+                className="btn btn-accent"
+                onClick={replayConfetti}
+                title="Replay confetti and victory voice"
+              >
+                🎉 Celebrate
               </button>
               <button
                 type="button"

@@ -1,0 +1,33 @@
+<svg width="1200" height="630" viewBox="0 0 1200 630" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="35%" r="75%">
+      <stop offset="0%" stop-color="#ffd84d"/>
+      <stop offset="60%" stop-color="#ffc61a"/>
+      <stop offset="100%" stop-color="#f2ae00"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <rect x="70" y="90" width="1060" height="450" rx="200" fill="#8c1d2c" stroke="#5e0d1a" stroke-width="18"/>
+  <rect x="94" y="114" width="1012" height="402" rx="180" fill="none" stroke="#ffc61a" stroke-width="5" opacity="0.7"/>
+
+  <!-- Left card -->
+  <g transform="translate(175 185) rotate(-14)">
+    <rect width="150" height="220" rx="20" fill="#fff4cf" stroke="#22110f" stroke-width="8"/>
+    <text x="20" y="42" fill="#8c1d2c" font-size="30" font-weight="900" font-family="system-ui, sans-serif">5</text>
+    <path d="M75 74l13 28 31 3-23 21 6 30-27-16-27 16 6-30-23-21 31-3z" fill="#8c1d2c"/>
+  </g>
+
+  <!-- Right card -->
+  <g transform="translate(880 155) rotate(12)">
+    <rect width="155" height="226" rx="20" fill="#fffef9" stroke="#22110f" stroke-width="8"/>
+    <text x="20" y="42" fill="#8c1d2c" font-size="30" font-weight="900" font-family="system-ui, sans-serif">20</text>
+    <text x="77" y="156" text-anchor="middle" fill="#8c1d2c" font-size="112" font-weight="900" font-family="Impact, Arial Narrow, sans-serif">W</text>
+  </g>
+
+  <!-- Crown -->
+  <path d="M532 200l18-48 50 34 50-34 18 48z" fill="#ffc61a" stroke="#22110f" stroke-width="8" stroke-linejoin="round"/>
+  <text x="600" y="305" text-anchor="middle" fill="#fff9e8" font-size="108" font-weight="900" font-family="Impact, Arial Narrow, sans-serif" letter-spacing="2">WHOT CHAMPIONS</text>
+  <text x="600" y="370" text-anchor="middle" fill="#ffc61a" font-size="36" font-weight="800" font-family="system-ui, sans-serif">Play Nigerian Whot Online · Multiplayer &amp; Smart AI</text>
+  <rect x="405" y="410" width="390" height="58" rx="29" fill="#22110f"/>
+  <text x="600" y="449" text-anchor="middle" fill="#ffc61a" font-size="28" font-weight="900" font-family="system-ui, sans-serif">Custom Rules · Leaderboards · Radio</text>
+</svg>

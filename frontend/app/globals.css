@@ -38,6 +38,32 @@ body {
   margin-bottom: 10px;
 }
 
+.brand-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.brand-logo {
+  flex-shrink: 0;
+  filter: drop-shadow(0 3px 0 rgba(34, 17, 15, 0.28));
+}
+
+.waiting-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.seo-footer {
+  margin-top: 18px;
+  text-align: center;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: rgba(34, 17, 15, 0.72);
+}
+
 .brand-title {
   margin: 0;
   font: 900 clamp(32px, 6.5vw, 54px)/0.95 Impact, "Arial Narrow", "Segoe UI Black", sans-serif;

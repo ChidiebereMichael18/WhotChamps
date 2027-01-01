@@ -1,5 +1,6 @@
 "use client";
 import { ChangeEvent, useEffect, useRef, useState } from "react";
+import Logo from "../components/Logo";
 import Lobby from "../components/Lobby";
 import Table from "../components/Table";
 import { socket } from "../lib/socket";
@@ -141,8 +142,11 @@ export default function Home() {
   return (
     <main className="app-shell">
       <header className="top-header">
-        <div>
-          <h1 className="brand-title">Whot Champions</h1>
+        <div className="brand-group">
+          <Logo size={54} />
+          <div>
+            <h1 className="brand-title">Whot Champions</h1>
+          </div>
         </div>
         <div className="audio-controls" ref={menuRef}>
           <div className="music-menu-wrap">
@@ -265,7 +269,14 @@ export default function Home() {
         </div>
       </header>
 
-      {state ? <Table state={state} onLeave={handleLeave} /> : <Lobby />}
+      {state ? <Table state={state} onLeave={handleLeave} /> : (
+        <>
+          <Lobby />
+          <footer className="seo-footer">
+            Whot Champions — Free online Nigerian Whot card game with multiplayer rooms, Easy/Hard/Impossible AI, custom house rules, Naija Radio, and ranked leaderboards.
+          </footer>
+        </>
+      )}
     </main>
   );
 }
