@@ -1195,6 +1195,8 @@ body {
 
 /* Status & Controls */
 .status-bar {
+  position: relative;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1203,13 +1205,64 @@ body {
   background: var(--cream);
   border: 2.5px solid var(--ink);
   border-radius: 14px;
-  padding: 10px 16px;
+  padding: 12px 16px 10px;
   font-weight: 700;
 }
 
 .status-bar.is-mine {
   background: #fff;
   border-color: var(--maroon);
+}
+
+.status-bar.timer-warn-bar {
+  border-color: var(--danger);
+}
+
+.timer-track {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 5px;
+  background: rgba(34, 17, 15, 0.1);
+}
+
+.timer-fill {
+  height: 100%;
+  background: var(--emerald-bright);
+  transition: width 0.2s linear, background 0.2s ease;
+}
+
+.timer-fill.urgent {
+  background: var(--danger);
+}
+
+.timer-pill {
+  font: 900 12px/1 "SFMono-Regular", Consolas, monospace;
+  background: var(--ink);
+  color: var(--gold);
+  padding: 5px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.timer-pill.urgent {
+  background: var(--danger);
+  color: #fff;
+  animation: pulseDot 0.65s ease-in-out infinite;
+}
+
+.seat-timer {
+  font: 900 11px/1 "SFMono-Regular", Consolas, monospace;
+  background: var(--ink);
+  color: var(--gold);
+  padding: 3px 6px;
+  border-radius: 999px;
+}
+
+.seat-timer.urgent {
+  background: var(--danger);
+  color: #fff;
 }
 
 .turn-pill {
@@ -1370,6 +1423,13 @@ body {
 
 .hint-btn {
   white-space: nowrap;
+}
+
+.hint-btn:disabled {
+  background: #ede4d3;
+  border-color: #9e8772;
+  color: #4b3832;
+  opacity: 0.9;
 }
 
 @keyframes glowHintCard {

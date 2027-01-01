@@ -76,12 +76,18 @@ function uniqueName(r: Room, raw: unknown): string {
   }
 }
 
+function getTurnSeconds(r: Room): number {
+  return r.players.some((p) => p.bot && p.difficulty === "impossible") ? 20 : 15;
+}
+
 export function registerGame(io: Server) {
   const send = (r: Room) => r.players.filter((p) => !p.bot).forEach((p) =>
     io.to(p.id).emit("state", {
       code: r.code, me: r.players.indexOf(p), started: r.started, turn: r.turn, need: r.need,
       pick: r.pick, pickCard: r.pickCard ?? null, rules: r.rules ?? DEFAULT_RULES,
       ranked: Boolean(p.userId),
+      turnSeconds: r.turnSeconds ?? getTurnSeconds(r),
+      turnEndsAt: r.turnEndsAt ?? null,
       log: r.log, winner: r.winner, top: r.pile.length ? top(r) : null,
       deckCount: r.deck.length,
       pileCount: r.pile.length,
@@ -100,6 +106,8 @@ export function registerGame(io: Server) {
   function finish(r: Room, winner?: Seat) {
     if (!winner) return;
     clearTimeout(r.timer);
+    clearTimeout(r.turnTimer);
+    r.turnEndsAt = null;
     if (winner.bot) {
       r.lastPoints = 0;
       return;
@@ -118,6 +126,28 @@ export function registerGame(io: Server) {
     }
   }
 
+  function armTurnTimer(r: Room) {
+    clearTimeout(r.turnTimer);
+    const active = r.players[r.turn];
+    if (!r.started || !active || active.bot) {
+      r.turnEndsAt = null;
+      return;
+    }
+    const secs = getTurnSeconds(r);
+    r.turnSeconds = secs;
+    r.turnEndsAt = Date.now() + secs * 1000;
+    const targetSeat = active;
+    r.turnTimer = setTimeout(() => {
+      if (!r.started || r.players[r.turn] !== targetSeat || targetSeat.bot) return;
+      if (market(r, targetSeat)) {
+        r.log = `${r.log} (time up)`;
+        armTurnTimer(r);
+        send(r);
+        runBot(r);
+      }
+    }, secs * 1000);
+  }
+
   function runBot(r: Room) {
     clearTimeout(r.timer);
     const active = r.players[r.turn];
@@ -129,6 +159,7 @@ export function registerGame(io: Server) {
       const move = chooseBotMove(r, p);
       if (!move) market(r, p);
       else finish(r, play(r, p, move.index, move.shape));
+      armTurnTimer(r);
       send(r);
       runBot(r);
     }, delay);
@@ -214,6 +245,7 @@ export function registerGame(io: Server) {
       if (act === "ai") {
         addBot(r, sanitizeDifficulty(difficulty));
         start(r);
+        armTurnTimer(r);
       }
       reply({});
       send(r);
@@ -242,6 +274,7 @@ export function registerGame(io: Server) {
         if (act === "market") changed = market(r, p);
       }
       if (!changed) return;
+      armTurnTimer(r);
       send(r);
       runBot(r);
     });
@@ -257,8 +290,11 @@ export function registerGame(io: Server) {
       } else room.players = room.players.filter((p) => p !== seat);
       if (!room.players.length || room.players.every((p) => p.bot)) {
         clearTimeout(room.timer);
+        clearTimeout(room.turnTimer);
+        room.turnEndsAt = null;
         rooms.delete(room.code);
       } else {
+        if (room.players[room.turn] === seat) armTurnTimer(room);
         send(room);
         runBot(room);
       }

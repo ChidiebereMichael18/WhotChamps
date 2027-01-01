@@ -57,7 +57,8 @@ export type Room = {
   deck: Card[]; pile: Card[]; turn: number; need: Shape | null;
   pick: number; pickCard?: 2 | 5 | null; rules?: Rules;
   log: string; winner: string | null; lastPoints?: number;
-  timer?: NodeJS.Timeout;
+  turnSeconds?: number; turnEndsAt?: number | null;
+  timer?: NodeJS.Timeout; turnTimer?: NodeJS.Timeout;
 };
 
 const getRules = (r: Room): Rules => r.rules ?? DEFAULT_RULES;
@@ -116,6 +117,7 @@ function isActiveSpecial(rules: Rules, n: number): boolean {
 export function start(r: Room): boolean {
   if (r.players.length < 2) return false;
   clearTimeout(r.timer);
+  clearTimeout(r.turnTimer);
   const rules = getRules(r);
   r.rules = rules;
   const cards: Card[] = SHAPES.flatMap((s) => NUMS[s].map((n) => ({ s, n })));
@@ -143,7 +145,8 @@ export function play(r: Room, p: Seat, i: number, shape?: Shape): Seat | undefin
   r.log = `${p.name} played ${c.s} ${c.n}`;
   if (!p.hand.length) {
     clearTimeout(r.timer);
-    Object.assign(r, { started: false, winner: p.name, pick: 0, pickCard: null, need: null, log: `${p.name} don check up!` });
+    clearTimeout(r.turnTimer);
+    Object.assign(r, { started: false, winner: p.name, pick: 0, pickCard: null, need: null, turnEndsAt: null, log: `${p.name} don check up!` });
     return p;
   }
   if (c.n === 1 && rules.holdOn) {

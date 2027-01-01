@@ -86,14 +86,16 @@ export function isMusicMuted(): boolean {
 }
 
 export function getMusicVolume(): number {
-  if (typeof window === "undefined") return 0.32;
+  if (typeof window === "undefined") return 0.35;
   try {
-    const v = Number(window.localStorage.getItem(VOL_KEY));
+    const raw = window.localStorage.getItem(VOL_KEY);
+    if (raw === null || raw === "") return 0.35;
+    const v = Number(raw);
     if (Number.isFinite(v) && v >= 0 && v <= 1) return v;
   } catch {
     // ignore
   }
-  return 0.32;
+  return 0.35;
 }
 
 export function setMusicVolume(volume: number) {
@@ -389,4 +391,12 @@ export function playClickSound() {
   const ac = getSfxCtx();
   if (!ac) return;
   filteredNoise(ac, 0, 0.018, 0.14, "bandpass", 2400, 1400, 1.4, 0.002);
+}
+
+/** Crisp clock tick for the final 5 seconds of your turn */
+export function playTickSound(urgent = false) {
+  const ac = getSfxCtx();
+  if (!ac) return;
+  filteredNoise(ac, 0, 0.018, urgent ? 0.24 : 0.14, "bandpass", urgent ? 2600 : 1800, 1200, 2.2, 0.0015);
+  tone(ac, urgent ? 920 : 660, 0, 0.045, urgent ? 0.07 : 0.04, "sine");
 }

@@ -105,7 +105,7 @@ export function announceMove(
     const m = log.match(/I need (\w+)/i);
     if (m) phrases.push(`I need ${m[1]}!`);
   } else if (/picked \d+ from market/i.test(log)) {
-    phrases.push("Go to market!");
+    phrases.push(/\(time up\)/i.test(log) ? "Time up! Go to market!" : "Go to market!");
   }
 
   if (opts?.lastCardBy) {

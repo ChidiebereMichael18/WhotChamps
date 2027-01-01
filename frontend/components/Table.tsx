@@ -8,6 +8,7 @@ import {
   playLoseSound,
   playShuffleSound,
   playSpecialSound,
+  playTickSound,
   playTurnSound,
   playWinSound,
 } from "../lib/sound";
@@ -49,7 +50,9 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
   const [hintTarget, setHintTarget] = useState<HintTarget>(null);
   const [shakeIdx, setShakeIdx] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [timeLeftMs, setTimeLeftMs] = useState<number | null>(null);
   const noticeTimer = useRef<number | null>(null);
+  const lastTickSec = useRef<number | null>(null);
   const prevRef = useRef<State | null>(null);
 
   const mine = s.started && s.turn === s.me;
@@ -136,6 +139,28 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
     if (noticeTimer.current !== null) window.clearTimeout(noticeTimer.current);
   }, []);
 
+  // Live server-synced countdown timer (15s normal, 20s vs Impossible AI)
+  useEffect(() => {
+    lastTickSec.current = null;
+    if (!s.started || !s.turnEndsAt) {
+      setTimeLeftMs(null);
+      return;
+    }
+    const endsAt = s.turnEndsAt;
+    const update = () => {
+      const rem = Math.max(0, endsAt - Date.now());
+      setTimeLeftMs(rem);
+      const sec = Math.ceil(rem / 1000);
+      if (mine && sec >= 1 && sec <= 5 && lastTickSec.current !== sec) {
+        lastTickSec.current = sec;
+        playTickSound(sec <= 2);
+      }
+    };
+    update();
+    const id = window.setInterval(update, 200);
+    return () => window.clearInterval(id);
+  }, [s.started, s.turnEndsAt, mine]);
+
   function flashNotice(msg: string) {
     setNotice(msg);
     if (noticeTimer.current !== null) window.clearTimeout(noticeTimer.current);
@@ -205,6 +230,11 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
     flashNotice(`Hint: Try ${choice.card.s} ${choice.card.n}!`);
   }
 
+  const totalMs = Math.max(1, (s.turnSeconds ?? 15) * 1000);
+  const secondsLeft = timeLeftMs !== null ? Math.ceil(timeLeftMs / 1000) : null;
+  const timerPct = timeLeftMs !== null ? Math.max(0, Math.min(100, (timeLeftMs / totalMs) * 100)) : 0;
+  const timerUrgent = secondsLeft !== null && secondsLeft <= 5;
+
   return (
     <div className="game-wrap">
       <Confetti active={Boolean(s.winner)} />
@@ -235,6 +265,9 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
                       : "Ready"}
                 </div>
               </div>
+              {isTurn && secondsLeft !== null && !p.bot && (
+                <span className={`seat-timer ${timerUrgent ? "urgent" : ""}`}>{secondsLeft}s</span>
+              )}
               {isTurn && <span className="turn-dot" aria-label="Active turn" />}
             </div>
           );
@@ -331,9 +364,22 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
       </div>
 
       {/* Status Banner */}
-      <div className={`status-bar ${mine ? "is-mine" : ""}`} aria-live="polite">
+      <div className={`status-bar ${mine ? "is-mine" : ""} ${timerUrgent && mine ? "timer-warn-bar" : ""}`} aria-live="polite">
+        {s.started && secondsLeft !== null && (
+          <div className="timer-track" aria-hidden="true">
+            <div
+              className={`timer-fill ${timerUrgent ? "urgent" : ""}`}
+              style={{ width: `${timerPct}%` }}
+            />
+          </div>
+        )}
         <span className="status-text">{notice ?? s.log}</span>
         <div className="status-actions">
+          {s.started && secondsLeft !== null && (
+            <span className={`timer-pill ${timerUrgent ? "urgent" : ""}`} aria-label={`${secondsLeft} seconds left`}>
+              ⏱ {secondsLeft}s
+            </span>
+          )}
           {mine && (
             <span className="turn-pill">
               {s.pick > 0 ? `Pick ${s.pick}!` : "Your turn!"}
