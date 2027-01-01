@@ -76,8 +76,10 @@ function uniqueName(r: Room, raw: unknown): string {
   }
 }
 
-function getTurnSeconds(r: Room): number {
-  return r.players.some((p) => p.bot && p.difficulty === "impossible") ? 20 : 15;
+const TURN_SECONDS = 30;
+
+function getTurnSeconds(_r: Room): number {
+  return TURN_SECONDS;
 }
 
 export function registerGame(io: Server) {

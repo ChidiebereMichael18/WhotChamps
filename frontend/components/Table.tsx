@@ -241,7 +241,7 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
         flashNotice(
           rules.defend && s.pickCard
             ? `Pick ${s.pick} or defend with a ${s.pickCard}!`
-            : `You must pick ${s.pick} from Market!`,
+            : `Go market and pick ${s.pick}!`,
         );
       } else {
         flashNotice(s.need ? `Need ${ICON[s.need]} ${s.need} or Whot!` : "That card doesn't match!");
@@ -267,7 +267,7 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
     setHintsLeft((left) => Math.max(0, left - 1));
     if (!playable.length) {
       setHintTarget({ kind: "market" });
-      flashNotice(s.pick > 0 ? `Hint: Tap Market to pick ${s.pick}!` : "Hint: No match — tap Market!");
+      flashNotice(s.pick > 0 ? `Hint: Go market and pick ${s.pick}!` : "Hint: No match — go market!");
       return;
     }
 
@@ -279,7 +279,7 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
     flashNotice(`Hint: Try ${choice.card.s} ${choice.card.n}!`);
   }
 
-  const totalMs = Math.max(1, (s.turnSeconds ?? 15) * 1000);
+  const totalMs = Math.max(1, (s.turnSeconds ?? 30) * 1000);
   const secondsLeft = timeLeftMs !== null ? Math.ceil(timeLeftMs / 1000) : null;
   const timerPct = timeLeftMs !== null ? Math.max(0, Math.min(100, (timeLeftMs / totalMs) * 100)) : 0;
   const timerUrgent = secondsLeft !== null && secondsLeft <= 5;

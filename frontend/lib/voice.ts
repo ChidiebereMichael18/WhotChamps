@@ -103,7 +103,7 @@ export function announceMove(
   } else if (/Pick three/i.test(log)) {
     phrases.push("Pick three!");
   } else if (/General market/i.test(log)) {
-    phrases.push("General market!");
+    phrases.push("Go market!");
   } else if (/Hold on/i.test(log)) {
     phrases.push("Hold on!");
   } else if (/Suspension/i.test(log)) {
@@ -111,8 +111,8 @@ export function announceMove(
   } else if (/I need (\w+)/i.test(log)) {
     const m = log.match(/I need (\w+)/i);
     if (m) phrases.push(`I need ${m[1]}!`);
-  } else if (/picked \d+ from market/i.test(log)) {
-    phrases.push(/\(time up\)/i.test(log) ? "Time up! Go to market!" : "Go to market!");
+  } else if (/\(time up\)/i.test(log)) {
+    phrases.push("Time up!");
   }
 
   if (opts?.lastCardBy) {
