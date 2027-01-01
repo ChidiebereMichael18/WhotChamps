@@ -1,0 +1,52 @@
+import "dotenv/config";
+import cors from "cors";
+import express from "express";
+import { createServer } from "http";
+import mongoose from "mongoose";
+import { Server } from "socket.io";
+import { connectDB } from "./config/db";
+import authRoutes from "./routes/auth.routes";
+import leaderboardRoutes from "./routes/leaderboard.routes";
+import { registerGame } from "./sockets/game.socket";
+
+const origins = (process.env.CLIENT_URL || "http://localhost:3000")
+  .split(",")
+  .map((s) => s.trim())
+  .filter(Boolean);
+const origin = origins.length === 1 ? origins[0] : origins;
+
+const app = express();
+app.use(cors({ origin }));
+app.use(express.json());
+app.get("/api/health", (_req, res) => {
+  const dbReady = mongoose.connection.readyState === 1;
+  res.status(dbReady ? 200 : 503).json({
+    ok: dbReady,
+    db: dbReady ? "connected" : "disconnected",
+  });
+});
+app.use("/api/auth", authRoutes);
+app.use("/api/leaderboard", leaderboardRoutes);
+
+const server = createServer(app);
+const io = new Server(server, { cors: { origin } });
+registerGame(io);
+
+const port = Number(process.env.PORT) || 4000;
+
+function shutdown(signal: string) {
+  console.log(`${signal} received, shutting down...`);
+  io.close(() => {
+    server.close(async () => {
+      await mongoose.disconnect().catch(() => {});
+      process.exit(0);
+    });
+  });
+}
+
+process.on("SIGINT", () => shutdown("SIGINT"));
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+
+connectDB()
+  .then(() => server.listen(port, () => console.log(`API on http://localhost:${port}`)))
+  .catch((err) => { console.error(err); process.exit(1); });

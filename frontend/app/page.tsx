@@ -1,0 +1,250 @@
+"use client";
+import { ChangeEvent, useEffect, useRef, useState } from "react";
+import Lobby from "../components/Lobby";
+import Table from "../components/Table";
+import { socket } from "../lib/socket";
+import {
+  MUSIC_TRACKS,
+  MusicTrackId,
+  getCustomTrackTitle,
+  getMusicVolume,
+  getSavedTrack,
+  hasCustomTrack,
+  isMusicMuted,
+  isMuted,
+  loadCustomSong,
+  onTrackChange,
+  playClickSound,
+  setMusicMuted,
+  setMusicTrack,
+  setMusicVolume,
+  setMuted,
+  startMusic,
+} from "../lib/sound";
+import { State } from "../lib/types";
+
+export default function Home() {
+  const [state, setState] = useState<State | null>(null);
+  const [muted, setMutedState] = useState(false);
+  const [musicMuted, setMusicMutedState] = useState(false);
+  const [track, setTrackState] = useState<MusicTrackId>("tlex");
+  const [volume, setVolumeState] = useState(0.32);
+  const [customName, setCustomName] = useState("");
+  const [musicMenuOpen, setMusicMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const fileRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const savedTrack = getSavedTrack();
+    setMutedState(isMuted());
+    setMusicMutedState(isMusicMuted());
+    setTrackState(savedTrack);
+    setVolumeState(getMusicVolume());
+    if (hasCustomTrack()) setCustomName(getCustomTrackTitle());
+    onTrackChange((id) => setTrackState(id));
+
+    // Start real Naija background music on first user gesture (browser autoplay rule)
+    const unlock = () => {
+      if (!isMusicMuted()) startMusic(savedTrack);
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+    };
+    window.addEventListener("pointerdown", unlock, { passive: true });
+    window.addEventListener("keydown", unlock, { passive: true });
+
+    const lost = () => setState(null);
+    socket.on("state", setState);
+    socket.on("disconnect", lost);
+    return () => {
+      onTrackChange(null);
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+      socket.off("state", setState);
+      socket.off("disconnect", lost);
+    };
+  }, []);
+
+  // Close music popover when clicking outside
+  useEffect(() => {
+    if (!musicMenuOpen) return;
+    const onDown = (e: PointerEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMusicMenuOpen(false);
+      }
+    };
+    window.addEventListener("pointerdown", onDown);
+    return () => window.removeEventListener("pointerdown", onDown);
+  }, [musicMenuOpen]);
+
+  function toggleMute() {
+    const next = !muted;
+    setMuted(next);
+    setMutedState(next);
+    if (!next) playClickSound();
+  }
+
+  function toggleMusicOnOff() {
+    const next = !musicMuted;
+    setMusicMuted(next);
+    setMusicMutedState(next);
+    playClickSound();
+  }
+
+  function chooseTrack(id: MusicTrackId) {
+    playClickSound();
+    setTrackState(id);
+    setMusicMutedState(false);
+    setMusicTrack(id);
+  }
+
+  function nextTrack() {
+    const idx = MUSIC_TRACKS.findIndex((t) => t.id === track);
+    const next = MUSIC_TRACKS[(idx + 1) % MUSIC_TRACKS.length];
+    chooseTrack(next.id);
+  }
+
+  function handleVolume(val: number) {
+    setVolumeState(val);
+    setMusicVolume(val);
+  }
+
+  function handleUpload(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const title = loadCustomSong(file);
+    setCustomName(title);
+    setTrackState("custom");
+    setMusicMutedState(false);
+    e.target.value = "";
+  }
+
+  function handleLeave() {
+    socket.disconnect();
+    setState(null);
+  }
+
+  const activeTitle =
+    track === "custom"
+      ? customName || "Your Song"
+      : (MUSIC_TRACKS.find((t) => t.id === track) ?? MUSIC_TRACKS[0]).title;
+
+  return (
+    <main className="app-shell">
+      <header className="top-header">
+        <div>
+          <h1 className="brand-title">Whot Champions</h1>
+        </div>
+        <div className="audio-controls" ref={menuRef}>
+          <div className="music-menu-wrap">
+            <button
+              type="button"
+              className={`sound-toggle ${musicMuted ? "is-off" : ""}`}
+              onClick={() => { playClickSound(); setMusicMenuOpen((v) => !v); }}
+              aria-label="Open Naija music selector"
+              aria-expanded={musicMenuOpen}
+              title={`Music: ${musicMuted ? "Off" : activeTitle}`}
+            >
+              <span aria-hidden="true">{musicMuted ? "🎵" : "🎶"}</span>
+              {musicMuted && <span className="slash-line" aria-hidden="true" />}
+            </button>
+
+            {musicMenuOpen && (
+              <div className="music-popover" role="dialog" aria-label="Naija Radio">
+                <div className="music-pop-head">
+                  <span>Naija Radio</span>
+                  <div className="music-pop-actions">
+                    <button type="button" className="mini-btn" onClick={nextTrack} title="Next track">
+                      ⏭
+                    </button>
+                    <button
+                      type="button"
+                      className={`mini-btn ${musicMuted ? "" : "on"}`}
+                      onClick={toggleMusicOnOff}
+                    >
+                      {musicMuted ? "Play" : "Pause"}
+                    </button>
+                  </div>
+                </div>
+
+                <label className="vol-row">
+                  <span>Vol</span>
+                  <input
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.02"
+                    value={volume}
+                    onChange={(e) => handleVolume(Number(e.target.value))}
+                    aria-label="Music volume"
+                  />
+                  <span>{Math.round(volume * 100)}%</span>
+                </label>
+
+                <div className="track-list">
+                  {MUSIC_TRACKS.map((t) => {
+                    const active = !musicMuted && track === t.id;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        className={`track-item ${active ? "active" : ""}`}
+                        onClick={() => chooseTrack(t.id)}
+                      >
+                        <span className="track-info">
+                          <strong>{t.title}</strong>
+                          <small>{t.artist}</small>
+                        </span>
+                        <span className="track-badge">{active ? "▶" : "♪"}</span>
+                      </button>
+                    );
+                  })}
+
+                  {customName && (
+                    <button
+                      type="button"
+                      className={`track-item ${!musicMuted && track === "custom" ? "active" : ""}`}
+                      onClick={() => chooseTrack("custom")}
+                    >
+                      <span className="track-info">
+                        <strong>{customName}</strong>
+                        <small>Your local song</small>
+                      </span>
+                      <span className="track-badge">{!musicMuted && track === "custom" ? "▶" : "♪"}</span>
+                    </button>
+                  )}
+                </div>
+
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="audio/*"
+                  hidden
+                  onChange={handleUpload}
+                />
+                <button
+                  type="button"
+                  className="add-song-btn"
+                  onClick={() => fileRef.current?.click()}
+                >
+                  + Play your own MP3
+                </button>
+              </div>
+            )}
+          </div>
+
+          <button
+            type="button"
+            className={`sound-toggle ${muted ? "is-off" : ""}`}
+            onClick={toggleMute}
+            aria-label={muted ? "Unmute sound effects" : "Mute sound effects"}
+            title={muted ? "SFX: Off" : "SFX: On"}
+          >
+            {muted ? "🔇" : "🔊"}
+          </button>
+        </div>
+      </header>
+
+      {state ? <Table state={state} onLeave={handleLeave} /> : <Lobby />}
+    </main>
+  );
+}

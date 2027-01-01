@@ -1,0 +1,267 @@
+import { randomBytes, randomInt } from "crypto";
+import { Server, Socket } from "socket.io";
+import { recordWinById } from "../controllers/leaderboard.controller";
+import { Player } from "../models/Player";
+import { verifyToken } from "../utils/auth";
+import {
+  DEFAULT_RULES,
+  DIFFICULTIES,
+  Difficulty,
+  Room,
+  Seat,
+  chooseBotMove,
+  fits,
+  market,
+  play,
+  sanitizeRules,
+  start,
+  top,
+} from "../game/engine";
+
+const AI_NAMES: Record<Difficulty, readonly string[]> = {
+  easy: ["Chidi AI", "Tunde AI", "Sade AI", "Kemi AI", "Bola AI"],
+  hard: ["Emeka AI", "Ngozi AI", "Femi AI", "Zainab AI", "Dapo AI"],
+  impossible: ["Oga Boss AI", "Chief Whot AI", "Madam Ace AI", "King Naija AI", "Grandmaster AI"],
+};
+
+function pickBotName(r: Room, difficulty: Difficulty): string {
+  const pool = AI_NAMES[difficulty];
+  const taken = new Set(r.players.map((p) => p.name.toLowerCase()));
+  const available = pool.filter((name) => !taken.has(name.toLowerCase()));
+  if (available.length) return available[randomInt(available.length)];
+  let n = 1;
+  while (taken.has(`challenger ${n} ai`)) n++;
+  return `Challenger ${n} AI`;
+}
+
+const VALID_ENTER_ACTS = new Set(["quick", "ai", "create", "join"]);
+const BOT_DELAY: Record<Difficulty, number> = {
+  easy: 950,
+  hard: 850,
+  impossible: 700,
+};
+const AI_POINTS: Record<Difficulty, number> = {
+  easy: 1,
+  hard: 2,
+  impossible: 3,
+};
+
+function sanitizeDifficulty(raw: unknown): Difficulty {
+  return DIFFICULTIES.includes(raw as Difficulty) ? (raw as Difficulty) : "hard";
+}
+
+function sanitizeAvatar(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  return raw.trim().replace(/[^a-z0-9_-]/gi, "").slice(0, 24);
+}
+
+const rooms = new Map<string, Room>();
+const id = (n: number) => randomBytes(n).toString("hex");
+
+function newRoomCode(): string {
+  let code = id(3).toUpperCase();
+  while (rooms.has(code)) code = id(3).toUpperCase();
+  return code;
+}
+
+function uniqueName(r: Room, raw: unknown): string {
+  const base = String(raw ?? "").trim().slice(0, 14) || "Player";
+  if (!r.players.some((p) => p.name === base)) return base;
+  let n = 2;
+  while (true) {
+    const suffix = ` ${n}`;
+    const candidate = `${base.slice(0, 14 - suffix.length)}${suffix}`;
+    if (!r.players.some((p) => p.name === candidate)) return candidate;
+    n++;
+  }
+}
+
+export function registerGame(io: Server) {
+  const send = (r: Room) => r.players.filter((p) => !p.bot).forEach((p) =>
+    io.to(p.id).emit("state", {
+      code: r.code, me: r.players.indexOf(p), started: r.started, turn: r.turn, need: r.need,
+      pick: r.pick, pickCard: r.pickCard ?? null, rules: r.rules ?? DEFAULT_RULES,
+      ranked: Boolean(p.userId),
+      log: r.log, winner: r.winner, top: r.pile.length ? top(r) : null,
+      deckCount: r.deck.length,
+      pileCount: r.pile.length,
+      lastPoints: r.lastPoints ?? null,
+      players: r.players.map((x) => ({
+        name: x.name,
+        cards: x.hand.length,
+        bot: x.bot,
+        avatar: x.avatar || "",
+        difficulty: x.difficulty ?? null,
+      })),
+      hand: p.hand,
+      ok: p.hand.map((c) => r.started && r.players[r.turn] === p && fits(r, c)),
+    }));
+
+  function finish(r: Room, winner?: Seat) {
+    if (!winner) return;
+    clearTimeout(r.timer);
+    if (winner.bot) {
+      r.lastPoints = 0;
+      return;
+    }
+    const humans = r.players.filter((p) => !p.bot).length;
+    let points = 3;
+    if (humans <= 1) {
+      const botDiffs = r.players.filter((p) => p.bot).map((p) => p.difficulty ?? "hard");
+      points = botDiffs.length ? Math.max(...botDiffs.map((d) => AI_POINTS[d])) : 1;
+    }
+    if (winner.userId) {
+      r.lastPoints = points;
+      recordWinById(winner.userId, points, winner.avatar).catch(console.error);
+    } else {
+      r.lastPoints = 0;
+    }
+  }
+
+  function runBot(r: Room) {
+    clearTimeout(r.timer);
+    const active = r.players[r.turn];
+    if (!r.started || !active?.bot) return;
+    const delay = BOT_DELAY[active.difficulty ?? "hard"];
+    r.timer = setTimeout(() => {
+      if (!r.started || !r.players[r.turn]?.bot) return;
+      const p = r.players[r.turn];
+      const move = chooseBotMove(r, p);
+      if (!move) market(r, p);
+      else finish(r, play(r, p, move.index, move.shape));
+      send(r);
+      runBot(r);
+    }, delay);
+  }
+
+  const addBot = (r: Room, difficulty: Difficulty = "hard") => {
+    if (r.players.length >= 4) return false;
+    r.players.push({
+      id: id(8),
+      name: pickBotName(r, difficulty),
+      bot: true,
+      hand: [],
+      avatar: difficulty === "impossible" ? "skull" : difficulty === "hard" ? "robot" : "sprout",
+      difficulty,
+    });
+    return true;
+  };
+
+  io.on("connection", (socket: Socket) => {
+    let room: Room | undefined;
+    let seat: Seat | undefined;
+
+    socket.on("enter", async (data, reply) => {
+      if (room || typeof reply !== "function") return;
+      const { act, code, avatar, difficulty, rules, token } = data ?? {};
+      if (!VALID_ENTER_ACTS.has(act)) {
+        return reply({ error: "Invalid action." });
+      }
+      const normalizedCode = String(code ?? "").trim().toUpperCase();
+      let r = act === "join" ? rooms.get(normalizedCode)
+        : act === "quick" ? [...rooms.values()].find((x) => x.open && !x.started && x.players.length < 4)
+        : undefined;
+      if (act === "join" && (!normalizedCode || !r || r.started || r.players.length >= 4))
+        return reply({ error: "Room not found, full or already playing." });
+
+      let authedUser: { id: string; name: string; avatar: string } | null = null;
+      const tokenPayload = verifyToken(token);
+      if (tokenPayload) {
+        try {
+          const doc = await Player.findById(tokenPayload.sub).select("name email avatar");
+          if (doc && doc.email) {
+            authedUser = { id: doc._id.toString(), name: doc.name, avatar: doc.avatar || "" };
+          }
+        } catch {
+          // treat as guest if DB lookup fails
+        }
+      }
+
+      if (room) return; // guard against concurrent enter while awaiting DB
+      if (!r) {
+        r = {
+          code: newRoomCode(),
+          open: act === "quick",
+          started: false,
+          players: [],
+          deck: [],
+          pile: [],
+          turn: 0,
+          need: null,
+          pick: 0,
+          pickCard: null,
+          rules: sanitizeRules(rules),
+          log: "Waiting for players",
+          winner: null,
+        };
+        rooms.set(r.code, r);
+      } else if (act === "join" && (r.started || r.players.length >= 4)) {
+        return reply({ error: "Room not found, full or already playing." });
+      }
+      const rawName = authedUser ? authedUser.name : data?.name;
+      const name = uniqueName(r, rawName);
+      const chosenAvatar = sanitizeAvatar(avatar) || authedUser?.avatar || "";
+      seat = {
+        id: socket.id,
+        name,
+        bot: false,
+        hand: [],
+        avatar: chosenAvatar,
+        userId: authedUser?.id,
+      };
+      room = r;
+      r.players.push(seat);
+      if (act === "ai") {
+        addBot(r, sanitizeDifficulty(difficulty));
+        start(r);
+      }
+      reply({});
+      send(r);
+      runBot(r);
+    });
+
+    socket.on("action", (data) => {
+      const r = room, p = seat;
+      if (!r || !p) return;
+      const { act, i, shape, difficulty, rules } = data ?? {};
+      let changed = false;
+      if (!r.started) {
+        if (act === "addbot") changed = addBot(r, sanitizeDifficulty(difficulty));
+        if (act === "rules") {
+          r.rules = sanitizeRules(rules, r.rules ?? DEFAULT_RULES);
+          r.log = "Rules updated";
+          changed = true;
+        }
+        if (act === "start" && r.players.length > 1) changed = start(r);
+      } else if (r.players[r.turn] === p) {
+        if (act === "play") {
+          const prevLen = r.pile.length;
+          finish(r, play(r, p, Number(i), shape));
+          changed = r.pile.length !== prevLen;
+        }
+        if (act === "market") changed = market(r, p);
+      }
+      if (!changed) return;
+      send(r);
+      runBot(r);
+    });
+
+    socket.on("disconnect", () => {
+      if (!room || !seat) return;
+      if (room.started) {
+        seat.bot = true;
+        seat.difficulty = seat.difficulty ?? "hard";
+        if (!seat.name.endsWith(" AI")) {
+          seat.name = `${seat.name.slice(0, 11).trim()} AI`;
+        }
+      } else room.players = room.players.filter((p) => p !== seat);
+      if (!room.players.length || room.players.every((p) => p.bot)) {
+        clearTimeout(room.timer);
+        rooms.delete(room.code);
+      } else {
+        send(room);
+        runBot(room);
+      }
+    });
+  });
+}
