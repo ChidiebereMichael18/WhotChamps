@@ -2,14 +2,18 @@ import { Card, ICON, Rules, getCardTag } from "../lib/types";
 
 export default function WhotCard({
   card,
-  disabled,
   large,
+  hinted,
+  shaking,
+  canTap,
   rules,
   onClick,
 }: {
   card: Card;
-  disabled?: boolean;
   large?: boolean;
+  hinted?: boolean;
+  shaking?: boolean;
+  canTap?: boolean;
   rules?: Rules;
   onClick?: () => void;
 }) {
@@ -20,14 +24,16 @@ export default function WhotCard({
     "whot-card",
     isWhot ? "is-whot" : "",
     large ? "is-large" : "",
-    interactive && !disabled ? "is-playable" : "",
-    disabled ? "is-muted" : "",
+    canTap ? "is-tappable" : "",
+    hinted ? "is-hinted" : "",
+    shaking ? "is-shake" : "",
   ]
     .filter(Boolean)
     .join(" ");
 
   const content = (
     <>
+      {hinted && <span className="card-hint-pill">HINT</span>}
       <span className="pip pip-top">
         <strong>{card.n}</strong>
         <small>{isWhot ? "W" : ICON[card.s]}</small>
@@ -59,9 +65,8 @@ export default function WhotCard({
     <button
       type="button"
       className={classes}
-      disabled={disabled}
       onClick={onClick}
-      aria-label={`${card.s} ${card.n}${tag ? ` (${tag})` : ""}`}
+      aria-label={`${card.s} ${card.n}${tag ? ` (${tag})` : ""}${hinted ? " — suggested" : ""}`}
     >
       {content}
     </button>

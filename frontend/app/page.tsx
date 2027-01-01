@@ -21,12 +21,14 @@ import {
   setMuted,
   startMusic,
 } from "../lib/sound";
+import { isVoiceMuted, setVoiceMuted, speakCallout } from "../lib/voice";
 import { State } from "../lib/types";
 
 export default function Home() {
   const [state, setState] = useState<State | null>(null);
   const [muted, setMutedState] = useState(false);
   const [musicMuted, setMusicMutedState] = useState(false);
+  const [voiceMuted, setVoiceMutedState] = useState(false);
   const [track, setTrackState] = useState<MusicTrackId>("tlex");
   const [volume, setVolumeState] = useState(0.32);
   const [customName, setCustomName] = useState("");
@@ -38,6 +40,7 @@ export default function Home() {
     const savedTrack = getSavedTrack();
     setMutedState(isMuted());
     setMusicMutedState(isMusicMuted());
+    setVoiceMutedState(isVoiceMuted());
     setTrackState(savedTrack);
     setVolumeState(getMusicVolume());
     if (hasCustomTrack()) setCustomName(getCustomTrackTitle());
@@ -81,6 +84,13 @@ export default function Home() {
     setMuted(next);
     setMutedState(next);
     if (!next) playClickSound();
+  }
+
+  function toggleVoice() {
+    const next = !voiceMuted;
+    setVoiceMuted(next);
+    setVoiceMutedState(next);
+    if (!next) speakCallout("Voice on!", { interrupt: true });
   }
 
   function toggleMusicOnOff() {
@@ -231,6 +241,17 @@ export default function Home() {
               </div>
             )}
           </div>
+
+          <button
+            type="button"
+            className={`sound-toggle ${voiceMuted ? "is-off" : ""}`}
+            onClick={toggleVoice}
+            aria-label={voiceMuted ? "Turn on voice announcer" : "Turn off voice announcer"}
+            title={voiceMuted ? "Voice: Off" : "Voice: On"}
+          >
+            <span aria-hidden="true">🗣️</span>
+            {voiceMuted && <span className="slash-line" aria-hidden="true" />}
+          </button>
 
           <button
             type="button"

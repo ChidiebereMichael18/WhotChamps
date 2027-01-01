@@ -1310,29 +1310,79 @@ body {
   color: var(--maroon-dark);
 }
 
-.whot-card.is-playable {
+.whot-card.is-tappable {
   cursor: pointer;
-  border-color: var(--emerald);
-  box-shadow:
-    0 0 0 2px rgba(16, 185, 129, 0.35),
-    0 5px 0 rgba(5, 150, 105, 0.4),
-    0 8px 16px rgba(34, 17, 15, 0.22);
-  transform: translateY(-4px);
 }
 
-.whot-card.is-playable:hover {
-  transform: translateY(-11px) scale(1.04);
-  box-shadow:
-    0 0 0 3px var(--emerald-bright),
-    0 8px 20px rgba(34, 17, 15, 0.32);
+.whot-card.is-tappable:hover {
+  transform: translateY(-9px) scale(1.03);
+  box-shadow: 0 10px 20px rgba(34, 17, 15, 0.28);
 }
 
-.whot-card.is-muted {
-  background: var(--card-muted);
-  border-color: #9e8772;
-  color: #6b2430;
-  cursor: not-allowed;
-  box-shadow: 0 2px 4px rgba(34, 17, 15, 0.14);
+.whot-card.is-hinted {
+  border-color: #d97706;
+  transform: translateY(-10px) scale(1.05);
+  box-shadow:
+    0 0 0 3px var(--gold),
+    0 0 18px rgba(255, 198, 26, 0.9),
+    0 10px 20px rgba(34, 17, 15, 0.3);
+  animation: glowHintCard 1.1s ease-in-out infinite;
+}
+
+.whot-card.is-shake {
+  animation: cardShake 0.36s ease;
+  border-color: var(--danger);
+}
+
+.card-hint-pill {
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  background: var(--gold);
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 2px solid var(--ink);
+  white-space: nowrap;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.28);
+}
+
+.stack-hint-pill {
+  top: -10px;
+}
+
+.last-card-tag {
+  display: inline-block;
+  background: var(--danger);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  animation: pulseDot 0.9s ease-in-out infinite;
+}
+
+.hint-btn {
+  white-space: nowrap;
+}
+
+@keyframes glowHintCard {
+  0%, 100% { box-shadow: 0 0 0 3px var(--gold), 0 0 14px rgba(255, 198, 26, 0.75), 0 10px 20px rgba(34, 17, 15, 0.28); }
+  50% { box-shadow: 0 0 0 5px #ffe56b, 0 0 24px rgba(255, 198, 26, 1), 0 10px 22px rgba(34, 17, 15, 0.34); }
+}
+
+@keyframes cardShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px) rotate(-2deg); }
+  40% { transform: translateX(6px) rotate(2deg); }
+  60% { transform: translateX(-4px) rotate(-1deg); }
+  80% { transform: translateX(4px) rotate(1deg); }
 }
 
 .pip {

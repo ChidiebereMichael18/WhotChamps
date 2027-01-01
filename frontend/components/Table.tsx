@@ -11,6 +11,7 @@ import {
   playTurnSound,
   playWinSound,
 } from "../lib/sound";
+import { announceMove, speakCallout } from "../lib/voice";
 import {
   DEFAULT_RULES,
   DIFFICULTIES,
@@ -36,10 +37,19 @@ function getStackLayers(count: number): number {
   return 4;
 }
 
+const MAX_HINTS = 2;
+
+type HintTarget = { kind: "card"; index: number } | { kind: "market" } | null;
+
 export default function Table({ state: s, onLeave }: { state: State; onLeave: () => void }) {
   const [whot, setWhot] = useState<number | null>(null);
   const [botDiff, setBotDiff] = useState<Difficulty>("hard");
   const [copied, setCopied] = useState(false);
+  const [hintsLeft, setHintsLeft] = useState(MAX_HINTS);
+  const [hintTarget, setHintTarget] = useState<HintTarget>(null);
+  const [shakeIdx, setShakeIdx] = useState<number | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const noticeTimer = useRef<number | null>(null);
   const prevRef = useRef<State | null>(null);
 
   const mine = s.started && s.turn === s.me;
@@ -49,7 +59,6 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
   const winnerPlayer = s.winner ? s.players.find((p) => p.name === s.winner) : undefined;
   const stackLayers = getStackLayers(s.deckCount);
   const discardLayers = getStackLayers(Math.max(0, s.pileCount - 1));
-  const canDefendNow = Boolean(mine && s.pick > 0 && rules.defend && s.ok.some(Boolean));
 
   function updateRoomRule(next: Rules) {
     playClickSound();
@@ -60,24 +69,36 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
     updateRoomRule({ ...rules, [key]: !rules[key] });
   }
 
-  // Sound effects triggered cleanly on state transitions
+  // Sound effects, voice callouts, and hint resets triggered on state transitions
   useEffect(() => {
     const prev = prevRef.current;
     prevRef.current = s;
     if (!prev) return;
 
     if (!prev.started && s.started) {
+      setHintsLeft(MAX_HINTS);
+      setHintTarget(null);
+      setNotice(null);
       playShuffleSound();
+      speakCallout("Game don start!", { interrupt: true });
       return;
     }
 
     if (!prev.winner && s.winner) {
-      if (s.winner === s.players[s.me]?.name) playWinSound();
+      setHintTarget(null);
+      const won = s.winner === s.players[s.me]?.name;
+      if (won) playWinSound();
       else playLoseSound();
+      announceMove(s.log, { winner: s.winner, iWon: won });
       return;
     }
 
     if (s.log !== prev.log && s.started) {
+      // Detect if any player just dropped to 1 card ("Last card!")
+      const lastCardSeat = s.players.find(
+        (p, idx) => p.cards === 1 && (prev.players[idx]?.cards ?? 0) > 1,
+      );
+
       if (/picked (\d+) from market/i.test(s.log)) {
         const match = s.log.match(/picked (\d+)/i);
         playDrawSound(match ? Number(match[1]) : 1);
@@ -91,6 +112,10 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
           playDrawSound(Math.max(1, s.players.length - 1));
         } else if (/I need /i.test(s.log)) playSpecialSound("whot");
       }
+
+      announceMove(s.log, { lastCardBy: lastCardSeat?.name ?? null });
+      // Clear active suggestion after any move happens
+      setHintTarget(null);
     }
 
     const wasMine = prev.started && prev.turn === prev.me;
@@ -99,10 +124,23 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
     }
   }, [s]);
 
-  // Close Whot picker if it's no longer our turn
+  // Close Whot picker & hint if it's no longer our turn
   useEffect(() => {
-    if (!mine) setWhot(null);
+    if (!mine) {
+      setWhot(null);
+      setHintTarget(null);
+    }
   }, [mine]);
+
+  useEffect(() => () => {
+    if (noticeTimer.current !== null) window.clearTimeout(noticeTimer.current);
+  }, []);
+
+  function flashNotice(msg: string) {
+    setNotice(msg);
+    if (noticeTimer.current !== null) window.clearTimeout(noticeTimer.current);
+    noticeTimer.current = window.setTimeout(() => setNotice(null), 1600);
+  }
 
   function copyCode() {
     playClickSound();
@@ -114,12 +152,29 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
 
   function handleMarket() {
     if (!mine) return;
+    setHintTarget(null);
     act({ act: "market" });
   }
 
   function handleCardClick(i: number) {
     const c = s.hand[i];
-    if (!c || !s.ok[i]) return;
+    if (!c || !mine) return;
+    if (!s.ok[i]) {
+      playClickSound();
+      setShakeIdx(i);
+      setTimeout(() => setShakeIdx((cur) => (cur === i ? null : cur)), 380);
+      if (s.pick > 0) {
+        flashNotice(
+          rules.defend && s.pickCard
+            ? `Pick ${s.pick} or defend with a ${s.pickCard}!`
+            : `You must pick ${s.pick} from Market!`,
+        );
+      } else {
+        flashNotice(s.need ? `Need ${ICON[s.need]} ${s.need} or Whot!` : "That card doesn't match!");
+      }
+      return;
+    }
+    setHintTarget(null);
     if (c.n === 20) {
       playClickSound();
       setWhot(i);
@@ -128,7 +183,27 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
     }
   }
 
-  const canPlayAny = s.ok.some(Boolean);
+  function handleHint() {
+    if (!mine || hintsLeft <= 0 || hintTarget) return;
+    playClickSound();
+    const playable = s.hand
+      .map((card, index) => ({ card, index }))
+      .filter(({ index }) => s.ok[index]);
+
+    setHintsLeft((left) => Math.max(0, left - 1));
+    if (!playable.length) {
+      setHintTarget({ kind: "market" });
+      flashNotice(s.pick > 0 ? `Hint: Tap Market to pick ${s.pick}!` : "Hint: No match — tap Market!");
+      return;
+    }
+
+    // Prefer non-Whot power cards, then regular matches, then Whot 20
+    const nonWhot = playable.filter((x) => x.card.n !== 20);
+    const power = nonWhot.filter((x) => [1, 2, 5, 8, 14].includes(x.card.n));
+    const choice = power[0] ?? nonWhot[0] ?? playable[0];
+    setHintTarget({ kind: "card", index: choice.index });
+    flashNotice(`Hint: Try ${choice.card.s} ${choice.card.n}!`);
+  }
 
   return (
     <div className="game-wrap">
@@ -151,7 +226,13 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
                   )}
                 </div>
                 <div className="seat-cards">
-                  {s.started ? `${p.cards} ${p.cards === 1 ? "card" : "cards"}` : isTurn ? "Playing" : "Ready"}
+                  {s.started
+                    ? p.cards === 1
+                      ? <span className="last-card-tag">LAST CARD!</span>
+                      : `${p.cards} cards`
+                    : isTurn
+                      ? "Playing"
+                      : "Ready"}
                 </div>
               </div>
               {isTurn && <span className="turn-dot" aria-label="Active turn" />}
@@ -168,13 +249,16 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
             <div className="pile-slot">
               <button
                 type="button"
-                className={`market-stack ${mine ? "clickable" : ""} ${mine && s.pick > 0 ? "danger-pulse" : ""} ${mine && !canPlayAny && s.pick === 0 ? "hint-pulse" : ""}`}
+                className={`market-stack ${mine ? "clickable" : ""} ${mine && s.pick > 0 ? "danger-pulse" : ""} ${hintTarget?.kind === "market" ? "hint-pulse" : ""}`}
                 onClick={handleMarket}
                 disabled={!mine}
                 aria-label={s.pick > 0 ? `Pick ${s.pick} cards from market` : `Draw from market (${s.deckCount} cards left)`}
               >
                 {s.pick > 0 && mine && (
                   <span className="pick-badge">PICK {s.pick}!</span>
+                )}
+                {hintTarget?.kind === "market" && !(s.pick > 0 && mine) && (
+                  <span className="card-hint-pill stack-hint-pill">HINT</span>
                 )}
                 <div className="stack-visual" style={{ height: 132, width: 92 }}>
                   {stackLayers === 0 ? (
@@ -248,23 +332,28 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
 
       {/* Status Banner */}
       <div className={`status-bar ${mine ? "is-mine" : ""}`} aria-live="polite">
-        <span className="status-text">{s.log}</span>
+        <span className="status-text">{notice ?? s.log}</span>
         <div className="status-actions">
           {mine && (
             <span className="turn-pill">
-              {s.pick > 0
-                ? canDefendNow
-                  ? `Defend w/ ${s.pickCard} or Pick ${s.pick}!`
-                  : `Must pick ${s.pick}!`
-                : canPlayAny
-                  ? "Your turn!"
-                  : "No match — tap Market!"}
+              {s.pick > 0 ? `Pick ${s.pick}!` : "Your turn!"}
             </span>
           )}
           {s.started && (
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => { playClickSound(); onLeave(); }}>
-              Leave
-            </button>
+            <>
+              <button
+                type="button"
+                className="btn btn-gold btn-sm hint-btn"
+                disabled={!mine || hintsLeft <= 0 || Boolean(hintTarget)}
+                onClick={handleHint}
+                title="Use one of your 2 hints this match"
+              >
+                💡 Hint ({hintsLeft})
+              </button>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => { playClickSound(); onLeave(); }}>
+                Leave
+              </button>
+            </>
           )}
         </div>
       </div>
@@ -376,8 +465,10 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
                 key={`${c.s}-${c.n}-${i}`}
                 card={c}
                 rules={rules}
-                disabled={!s.ok[i]}
-                onClick={() => handleCardClick(i)}
+                canTap={mine}
+                hinted={hintTarget?.kind === "card" && hintTarget.index === i}
+                shaking={shakeIdx === i}
+                onClick={mine ? () => handleCardClick(i) : undefined}
               />
             ))}
           </div>
