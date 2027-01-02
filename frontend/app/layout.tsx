@@ -47,7 +47,7 @@ export const metadata: Metadata = {
       "Challenge friends in real-time multiplayer or test your skills against Easy, Hard & Impossible AI with custom house rules, voice callouts, Naija music, and ranked leaderboards.",
     images: [
       {
-        url: "/og-image.svg",
+        url: "/og-image.png",
         width: 1200,
         height: 630,
         alt: "Whot Champions — Nigerian Whot Card Game",
@@ -59,7 +59,7 @@ export const metadata: Metadata = {
     title: "Whot Champions — Play Nigerian Whot Online",
     description:
       "Multiplayer Nigerian Whot with custom rules, smart AI, real Naija freebeats, voice callouts, and leaderboards.",
-    images: ["/og-image.svg"],
+    images: ["/og-image.png"],
   },
   robots: {
     index: true,

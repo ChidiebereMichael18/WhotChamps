@@ -13,6 +13,9 @@ export type Seat = {
   avatar?: string;
   difficulty?: Difficulty;
   userId?: string;
+  sessionId?: string;
+  connected?: boolean;
+  reconnectTimer?: NodeJS.Timeout;
 };
 export type Rules = {
   holdOn: boolean;

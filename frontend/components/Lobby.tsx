@@ -2,6 +2,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { PLAYER_AVATARS } from "../lib/avatars";
 import { AuthUser, clearToken, fetchMe, getToken, loginAccount, registerAccount } from "../lib/auth";
+import { saveActiveSession } from "../lib/session";
 import { API, socket } from "../lib/socket";
 import { playClickSound } from "../lib/sound";
 import {
@@ -180,20 +181,25 @@ export default function Lobby() {
     socket.emit(
       "enter",
       { act, name: finalName, code, avatar, difficulty, rules, token: getToken() || undefined },
-      (res: { error?: string }) => {
+      (res: { error?: string; sessionId?: string; code?: string }) => {
         setBusy(false);
         if (res?.error) {
           setJoinError(res.error);
           socket.disconnect();
-        } else if (invitedCode) {
-          try {
-            const url = new URL(window.location.href);
-            url.searchParams.delete("room");
-            window.history.replaceState({}, "", url.pathname + url.search);
-          } catch {
-            // ignore
+        } else {
+          if (res?.sessionId && res?.code) {
+            saveActiveSession({ code: res.code, sessionId: res.sessionId });
           }
-          setInvitedCode(null);
+          if (invitedCode) {
+            try {
+              const url = new URL(window.location.href);
+              url.searchParams.delete("room");
+              window.history.replaceState({}, "", url.pathname + url.search);
+            } catch {
+              // ignore
+            }
+            setInvitedCode(null);
+          }
         }
       },
     );

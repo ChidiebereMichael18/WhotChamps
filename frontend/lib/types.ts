@@ -37,6 +37,7 @@ export type PlayerInfo = {
   name: string;
   cards: number;
   bot?: boolean;
+  offline?: boolean;
   avatar?: string;
   difficulty?: Difficulty | null;
 };

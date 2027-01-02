@@ -4,6 +4,7 @@ import Logo from "../components/Logo";
 import HowToPlay from "../components/HowToPlay";
 import Lobby from "../components/Lobby";
 import Table from "../components/Table";
+import { clearActiveSession, getActiveSession } from "../lib/session";
 import { socket } from "../lib/socket";
 import {
   MUSIC_TRACKS,
@@ -57,6 +58,17 @@ export default function Home() {
     };
     window.addEventListener("pointerdown", unlock, { passive: true });
     window.addEventListener("keydown", unlock, { passive: true });
+
+    const tryResume = () => {
+      const saved = getActiveSession();
+      if (!saved) return;
+      if (!socket.connected) socket.connect();
+      socket.emit("resume", saved, (res: { error?: string }) => {
+        if (res?.error) clearActiveSession();
+      });
+    };
+
+    tryResume();
 
     const lost = () => setState(null);
     socket.on("state", setState);
@@ -132,6 +144,8 @@ export default function Home() {
   }
 
   function handleLeave() {
+    clearActiveSession();
+    if (socket.connected) socket.emit("leave");
     socket.disconnect();
     setState(null);
   }

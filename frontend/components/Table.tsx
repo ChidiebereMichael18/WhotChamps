@@ -378,13 +378,19 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
                   )}
                 </div>
                 <div className="seat-cards">
-                  {s.started
-                    ? p.cards === 1
-                      ? <span className="last-card-tag">LAST CARD!</span>
-                      : `${p.cards} cards`
-                    : isTurn
-                      ? "Playing"
-                      : "Ready"}
+                  {p.offline ? (
+                    <span className="offline-tag">Reconnecting...</span>
+                  ) : s.started ? (
+                    p.cards === 1 ? (
+                      <span className="last-card-tag">LAST CARD!</span>
+                    ) : (
+                      `${p.cards} cards`
+                    )
+                  ) : isTurn ? (
+                    "Playing"
+                  ) : (
+                    "Ready"
+                  )}
                 </div>
               </div>
               {isTurn && secondsLeft !== null && !p.bot && (

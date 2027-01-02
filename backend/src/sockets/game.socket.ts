@@ -78,6 +78,7 @@ function uniqueName(r: Room, raw: unknown): string {
 
 const TURN_SECONDS = 30;
 const MATCH_WAIT_SECONDS = 60;
+const RECONNECT_GRACE_MS = 20_000;
 
 function getTurnSeconds(_r: Room): number {
   return TURN_SECONDS;
@@ -112,6 +113,7 @@ export function registerGame(io: Server) {
         name: x.name,
         cards: x.hand.length,
         bot: x.bot,
+        offline: !x.bot && x.connected === false,
         avatar: x.avatar || "",
         difficulty: x.difficulty ?? null,
       })),
@@ -288,6 +290,7 @@ export function registerGame(io: Server) {
       const rawName = authedUser ? authedUser.name : data?.name;
       const name = uniqueName(r, rawName);
       const chosenAvatar = sanitizeAvatar(avatar) || authedUser?.avatar || "";
+      const sessionId = id(12);
       seat = {
         id: socket.id,
         name,
@@ -295,6 +298,8 @@ export function registerGame(io: Server) {
         hand: [],
         avatar: chosenAvatar,
         userId: authedUser?.id,
+        sessionId,
+        connected: true,
       };
       room = r;
       r.players.push(seat);
@@ -313,9 +318,27 @@ export function registerGame(io: Server) {
       } else if (act === "quick") {
         armMatchTimer(r);
       }
-      reply({});
+      reply({ sessionId, code: r.code });
       send(r);
       runBot(r);
+    });
+
+    socket.on("resume", (data, reply) => {
+      if (room || typeof reply !== "function") return;
+      const code = String(data?.code ?? "").trim().toUpperCase();
+      const sessionId = typeof data?.sessionId === "string" ? data.sessionId.trim() : "";
+      const r = rooms.get(code);
+      if (!r || !sessionId) return reply({ error: "Session expired." });
+      const target = r.players.find((p) => !p.bot && p.sessionId === sessionId);
+      if (!target) return reply({ error: "Seat no longer available." });
+      clearTimeout(target.reconnectTimer);
+      target.reconnectTimer = undefined;
+      target.connected = true;
+      target.id = socket.id;
+      room = r;
+      seat = target;
+      reply({ sessionId, code: r.code });
+      send(r);
     });
 
     socket.on("action", (data) => {
@@ -389,27 +412,66 @@ export function registerGame(io: Server) {
       r.players.filter((x) => !x.bot).forEach((x) => io.to(x.id).emit("react", payload));
     });
 
+    function cleanupRoomIfEmpty(r: Room) {
+      if (!r.players.length || r.players.every((p) => p.bot)) {
+        clearTimeout(r.timer);
+        clearTimeout(r.turnTimer);
+        clearTimeout(r.matchTimer);
+        r.players.forEach((p) => clearTimeout(p.reconnectTimer));
+        r.turnEndsAt = null;
+        r.matchEndsAt = null;
+        rooms.delete(r.code);
+        return true;
+      }
+      return false;
+    }
+
+    function dropSeatNow(r: Room, s: Seat) {
+      clearTimeout(s.reconnectTimer);
+      s.reconnectTimer = undefined;
+      if (r.started) {
+        s.bot = true;
+        s.connected = false;
+        s.difficulty = s.difficulty ?? "hard";
+        if (!s.name.endsWith(" AI")) {
+          s.name = `${s.name.slice(0, 11).trim()} AI`;
+        }
+      } else {
+        r.players = r.players.filter((p) => p !== s);
+      }
+      if (!cleanupRoomIfEmpty(r)) {
+        if (r.players[r.turn] === s) armTurnTimer(r);
+        send(r);
+        runBot(r);
+      }
+    }
+
+    socket.on("leave", () => {
+      if (!room || !seat) return;
+      const r = room, s = seat;
+      room = undefined;
+      seat = undefined;
+      dropSeatNow(r, s);
+    });
+
     socket.on("disconnect", () => {
       if (!room || !seat) return;
-      if (room.started) {
-        seat.bot = true;
-        seat.difficulty = seat.difficulty ?? "hard";
-        if (!seat.name.endsWith(" AI")) {
-          seat.name = `${seat.name.slice(0, 11).trim()} AI`;
-        }
-      } else room.players = room.players.filter((p) => p !== seat);
-      if (!room.players.length || room.players.every((p) => p.bot)) {
-        clearTimeout(room.timer);
-        clearTimeout(room.turnTimer);
-        clearTimeout(room.matchTimer);
-        room.turnEndsAt = null;
-        room.matchEndsAt = null;
-        rooms.delete(room.code);
-      } else {
-        if (room.players[room.turn] === seat) armTurnTimer(room);
-        send(room);
-        runBot(room);
+      const r = room, s = seat;
+      // Ignore stale disconnect if seat already reattached to a newer socket
+      if (s.id !== socket.id) return;
+      if (!r.started) {
+        dropSeatNow(r, s);
+        return;
       }
+      // 20-second reconnect grace window during active matches
+      s.connected = false;
+      clearTimeout(s.reconnectTimer);
+      s.reconnectTimer = setTimeout(() => {
+        if (s.connected === false && !s.bot) {
+          dropSeatNow(r, s);
+        }
+      }, RECONNECT_GRACE_MS);
+      send(r);
     });
   });
 }
