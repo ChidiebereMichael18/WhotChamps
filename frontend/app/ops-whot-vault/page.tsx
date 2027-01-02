@@ -92,10 +92,10 @@ export default function AdminPage() {
     const hdrs = authHeaders();
     try {
       const [ovRes, uRes, mRes, tRes] = await Promise.all([
-        fetch(`${API}/api/admin/overview`, { headers: hdrs }),
-        fetch(`${API}/api/admin/users${q ? `?q=${encodeURIComponent(q)}` : ""}`, { headers: hdrs }),
-        fetch(`${API}/api/admin/matches`, { headers: hdrs }),
-        fetch(`${API}/api/admin/transactions`, { headers: hdrs }),
+        fetch(`${API}/api/ops-vault/overview`, { headers: hdrs }),
+        fetch(`${API}/api/ops-vault/users${q ? `?q=${encodeURIComponent(q)}` : ""}`, { headers: hdrs }),
+        fetch(`${API}/api/ops-vault/matches`, { headers: hdrs }),
+        fetch(`${API}/api/ops-vault/transactions`, { headers: hdrs }),
       ]);
       if (ovRes.ok) setOverview(await ovRes.json());
       if (uRes.ok) setUsers(await uRes.json());
@@ -141,7 +141,7 @@ export default function AdminPage() {
     e.preventDefault();
     if (!adjusting) return;
     const amt = Number(adjustAmt);
-    const res = await fetch(`${API}/api/admin/users/${adjusting.id}/coins`, {
+    const res = await fetch(`${API}/api/ops-vault/users/${adjusting.id}/coins`, {
       method: "POST",
       headers: authHeaders(),
       body: JSON.stringify({ amount: amt, note: adjustNote }),
