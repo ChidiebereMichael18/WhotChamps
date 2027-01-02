@@ -41,6 +41,7 @@ export default function Lobby() {
   const [showAvatars, setShowAvatars] = useState(false);
   const [showCustomize, setShowCustomize] = useState(false);
   const [showJoin, setShowJoin] = useState(false);
+  const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [leaders, setLeaders] = useState<Leader[]>([]);
   const [busy, setBusy] = useState(false);
   const [invitedCode, setInvitedCode] = useState<string | null>(null);
@@ -516,75 +517,90 @@ export default function Lobby() {
       </section>
 
       <section className="panel leaderboard-panel">
-        <div className="section-head">
-          <h2>Leaderboard</h2>
-          <span className="badge">Top 10</span>
-        </div>
+        <button
+          type="button"
+          className={`leaderboard-toggle ${showLeaderboard ? "open" : ""}`}
+          onClick={() => { playClickSound(); setShowLeaderboard((v) => !v); }}
+          aria-expanded={showLeaderboard}
+          aria-controls="leaderboard-drawer"
+        >
+          <span className="lb-toggle-left">
+            <h2>🏆 Leaderboard</h2>
+          </span>
+          <span className="lb-toggle-right">
+            <span className="badge">Top 10</span>
+            <span className="rules-caret" aria-hidden="true">{showLeaderboard ? "▲" : "▼"}</span>
+          </span>
+        </button>
 
-        {/* Account / Rank Banner */}
-        {user ? (
-          <div className="auth-card signed-in">
-            <Avatar avatar={user.avatar || avatar} name={user.name} size={38} />
-            <div className="auth-card-info">
-              <strong>
-                {user.name}
-                {user.isAdmin && <span className="admin-tag">ADMIN</span>}
-              </strong>
-              <small>
-                🪙 {user.coins.toLocaleString()} · {user.points} {user.points === 1 ? "pt" : "pts"} · {user.wins}W
-              </small>
-              <div className="wallet-row">
-                <button
-                  type="button"
-                  className={`mini-btn ${dailyReady ? "on" : ""}`}
-                  disabled={dailyBusy || !dailyReady}
-                  onClick={handleDaily}
-                  title={dailyReady ? "Claim +500 free Whot Coins" : "Come back in 24h"}
-                >
-                  {dailyBusy ? "..." : dailyReady ? "+500 Daily" : "Claimed ✓"}
-                </button>
-                {user.isAdmin && (
-                  <Link href="/ops-whot-vault" className="mini-btn" style={{ textDecoration: "none" }}>
-                    🛡️ Admin
-                  </Link>
-                )}
-                <button type="button" className="mini-btn" onClick={signOut}>
-                  Sign out
-                </button>
-              </div>
-              {dailyMsg && <small className="daily-msg">{dailyMsg}</small>}
-            </div>
-          </div>
-        ) : (
-          <div className="auth-card guest">
-            <span className="auth-card-text">Sign in to appear on the leaderboard</span>
-            <div className="auth-card-btns">
-              <button type="button" className="btn btn-primary btn-sm" onClick={() => openAuth("login")}>
-                Sign in
-              </button>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => openAuth("register")}>
-                Sign up
-              </button>
-            </div>
-          </div>
-        )}
-
-        {leaders.length === 0 ? (
-          <p className="empty-msg">No ranked champion yet. Sign up and win a game to take #1!</p>
-        ) : (
-          <ol className="leader-list">
-            {leaders.map((l, idx) => (
-              <li key={l.name} className={`leader-item ${idx < 3 ? `top-${idx + 1}` : ""}`}>
-                <span className="leader-rank">{MEDALS[idx] ?? idx + 1}</span>
-                <Avatar avatar={l.avatar} name={l.name} size={42} />
-                <div className="leader-info">
-                  <span className="leader-name">{l.name}</span>
-                  <span className="leader-wins">{l.wins} {l.wins === 1 ? "win" : "wins"}</span>
+        {showLeaderboard && (
+          <div id="leaderboard-drawer" className="leaderboard-drawer">
+            {/* Account / Rank Banner */}
+            {user ? (
+              <div className="auth-card signed-in">
+                <Avatar avatar={user.avatar || avatar} name={user.name} size={38} />
+                <div className="auth-card-info">
+                  <strong>
+                    {user.name}
+                    {user.isAdmin && <span className="admin-tag">ADMIN</span>}
+                  </strong>
+                  <small>
+                    🪙 {user.coins.toLocaleString()} · {user.points} {user.points === 1 ? "pt" : "pts"} · {user.wins}W
+                  </small>
+                  <div className="wallet-row">
+                    <button
+                      type="button"
+                      className={`mini-btn ${dailyReady ? "on" : ""}`}
+                      disabled={dailyBusy || !dailyReady}
+                      onClick={handleDaily}
+                      title={dailyReady ? "Claim +500 free Whot Coins" : "Come back in 24h"}
+                    >
+                      {dailyBusy ? "..." : dailyReady ? "+500 Daily" : "Claimed ✓"}
+                    </button>
+                    {user.isAdmin && (
+                      <Link href="/ops-whot-vault" className="mini-btn" style={{ textDecoration: "none" }}>
+                        🛡️ Admin
+                      </Link>
+                    )}
+                    <button type="button" className="mini-btn" onClick={signOut}>
+                      Sign out
+                    </button>
+                  </div>
+                  {dailyMsg && <small className="daily-msg">{dailyMsg}</small>}
                 </div>
-                <span className="leader-points">{l.points} {l.points === 1 ? "pt" : "pts"}</span>
-              </li>
-            ))}
-          </ol>
+              </div>
+            ) : (
+              <div className="auth-card guest">
+                <span className="auth-card-text">Sign in to appear on the leaderboard</span>
+                <div className="auth-card-btns">
+                  <button type="button" className="btn btn-primary btn-sm" onClick={() => openAuth("login")}>
+                    Sign in
+                  </button>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => openAuth("register")}>
+                    Sign up
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {leaders.length === 0 ? (
+              <p className="empty-msg">No ranked champion yet. Sign up and win a game to take #1!</p>
+            ) : (
+              <ol className="leader-list">
+                {leaders.map((l, idx) => (
+                  <li key={l.name} className={`leader-item ${idx < 3 ? `top-${idx + 1}` : ""}`}>
+                    <span className="leader-rank">{MEDALS[idx] ?? idx + 1}</span>
+                    <Avatar avatar={l.avatar} name={l.name} size={42} />
+                    <div className="leader-info">
+                      <span className="leader-name">{l.name}</span>
+                      <span className="leader-wins">{l.wins} {l.wins === 1 ? "win" : "wins"}</span>
+                    </div>
+                    <span className="leader-points">{l.points} {l.points === 1 ? "pt" : "pts"}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
         )}
       </section>
 

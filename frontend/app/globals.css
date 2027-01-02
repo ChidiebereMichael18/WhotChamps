@@ -927,6 +927,7 @@ body.in-game .built-by-wrap {
 
 .start-cards-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -957,8 +958,11 @@ body.in-game .built-by-wrap {
 
 .count-btn.wide-btn {
   width: auto;
-  padding: 0 10px;
+  height: auto;
+  min-height: 30px;
+  padding: 5px 10px;
   font-size: 11.5px;
+  white-space: nowrap;
 }
 
 .count-btn.selected {
@@ -1487,57 +1491,88 @@ body.in-game .built-by-wrap {
   gap: 12px;
 }
 
+.leaderboard-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  color: var(--maroon);
+}
+
+.leaderboard-toggle h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 900;
+  color: var(--maroon);
+}
+
+.lb-toggle-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.leaderboard-drawer {
+  margin-top: 14px;
+}
+
 .seats-bar {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  justify-content: center;
+  gap: 7px;
 }
 
 .seat-pill {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
   background: var(--cream);
-  border: 2.5px solid rgba(34, 17, 15, 0.25);
+  border: 2px solid rgba(34, 17, 15, 0.22);
   border-radius: 999px;
-  padding: 6px 14px 6px 6px;
+  padding: 3px 9px 3px 4px;
   transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
 }
 
 .seat-pill.active {
   border-color: var(--maroon);
   background: #fff;
-  box-shadow: 0 0 0 3px rgba(140, 29, 44, 0.25), 0 4px 10px rgba(34, 17, 15, 0.18);
-  transform: translateY(-2px);
+  box-shadow: 0 0 0 2px rgba(140, 29, 44, 0.22), 0 3px 8px rgba(34, 17, 15, 0.16);
+  transform: translateY(-1px);
 }
 
 .seat-meta {
   display: flex;
   flex-direction: column;
-  line-height: 1.15;
+  line-height: 1.1;
 }
 
 .seat-name {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   font-weight: 800;
-  font-size: 14px;
+  font-size: 12px;
 }
 
 .seat-cards {
-  font-size: 12px;
+  font-size: 10.5px;
   font-weight: 700;
   color: #6b443c;
 }
 
 .you-tag,
 .bot-tag {
-  font-size: 10px;
+  font-size: 8.5px;
   font-weight: 900;
   text-transform: uppercase;
-  padding: 2px 6px;
+  padding: 1.5px 5px;
   border-radius: 999px;
 }
 
@@ -1551,12 +1586,46 @@ body.in-game .built-by-wrap {
 .bot-impossible { background: #fee2e2; color: #991b1b; }
 
 .turn-dot {
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
   border-radius: 999px;
   background: var(--emerald-bright);
-  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.35);
+  box-shadow: 0 0 0 2.5px rgba(16, 185, 129, 0.35);
   animation: pulseDot 1.2s ease-in-out infinite;
+}
+
+.turn-banner {
+  text-align: center;
+  font: 900 20px/1 Impact, "Arial Narrow", system-ui, sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin: -2px 0;
+  padding: 2px 0;
+}
+
+.turn-banner.is-mine {
+  color: #047857;
+  text-shadow: 0 2px 0 rgba(255, 255, 255, 0.72);
+  animation: pulseTurn 1.4s ease-in-out infinite;
+}
+
+.turn-banner.is-danger {
+  color: #b91c1c;
+  text-shadow: 0 2px 0 rgba(255, 255, 255, 0.8);
+  animation: pulseTurn 0.85s ease-in-out infinite;
+}
+
+.turn-banner.is-waiting {
+  font: 800 13.5px/1.1 system-ui, sans-serif;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: var(--maroon-dark);
+  opacity: 0.88;
+}
+
+@keyframes pulseTurn {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.05); }
 }
 
 /* Felt Oval Table */
@@ -1831,6 +1900,28 @@ body.in-game .built-by-wrap {
   color: rgba(255, 249, 232, 0.86);
 }
 
+.table-log-pill {
+  margin: 14px auto 0;
+  max-width: calc(100% - 12px);
+  width: fit-content;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(24, 9, 10, 0.56);
+  border: 1.5px solid rgba(255, 249, 232, 0.24);
+  color: #fff9e8;
+  font-size: 12.5px;
+  font-weight: 800;
+  text-align: center;
+  line-height: 1.25;
+  backdrop-filter: blur(4px);
+}
+
+.table-log-pill.is-notice {
+  background: var(--gold);
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
 /* Status & Controls */
 .status-bar {
   position: relative;
@@ -1845,6 +1936,91 @@ body.in-game .built-by-wrap {
   border-radius: 14px;
   padding: 12px 16px 10px;
   font-weight: 700;
+}
+
+.status-bar.is-compact {
+  flex-wrap: nowrap;
+  justify-content: center;
+  padding: 11px 12px 8px;
+  gap: 8px;
+}
+
+.turn-status {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.turn-waiting {
+  font-size: 13px;
+  font-weight: 800;
+  color: #5c3a34;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.turn-pill.is-danger {
+  background: var(--danger);
+}
+
+.status-icon-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.table-icon-btn {
+  position: relative;
+  height: 36px;
+  min-width: 36px;
+  padding: 0 9px;
+  border-radius: 10px;
+  border: 2px solid var(--ink);
+  background: #fff;
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  box-shadow: 0 2px 0 var(--ink);
+  transition: transform 0.1s ease, background 0.12s ease;
+}
+
+.table-icon-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  background: #fff5c2;
+}
+
+.table-icon-btn:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+
+.table-icon-btn.is-hint {
+  background: var(--gold);
+  color: var(--ink);
+}
+
+.table-icon-btn.is-hint:disabled {
+  background: #ede4d3;
+  border-color: #9e8772;
+  color: #6b564a;
+  box-shadow: none;
+  opacity: 0.78;
+  cursor: not-allowed;
+}
+
+.table-icon-btn.is-leave:hover {
+  background: #fee2e2;
+  border-color: #991b1b;
+  color: #991b1b;
+}
+
+.icon-count {
+  font: 900 12.5px/1 system-ui, sans-serif;
 }
 
 .status-bar.is-mine {

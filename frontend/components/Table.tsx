@@ -395,7 +395,7 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
                   {reactions[i].text}
                 </div>
               )}
-              <Avatar avatar={p.avatar} name={p.name} size={36} />
+              <Avatar avatar={p.avatar} name={p.name} size={28} />
               <div className="seat-meta">
                 <div className="seat-name">
                   {p.name}
@@ -420,14 +420,27 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
                   )}
                 </div>
               </div>
-              {isTurn && secondsLeft !== null && !p.bot && (
-                <span className={`seat-timer ${timerUrgent ? "urgent" : ""}`}>{secondsLeft}s</span>
-              )}
               {isTurn && <span className="turn-dot" aria-label="Active turn" />}
             </div>
           );
         })}
       </div>
+
+      {/* Big Turn Callout outside the box */}
+      {s.started && !s.winner && (
+        <div
+          className={`turn-banner ${mine ? (s.pick > 0 ? "is-danger" : "is-mine") : "is-waiting"}`}
+          aria-live="polite"
+        >
+          {s.paused
+            ? "⏸ PAUSED"
+            : mine
+              ? s.pick > 0
+                ? `PICK ${s.pick}!`
+                : "YOUR TURN!"
+              : `${s.players[s.turn]?.name ?? "Opponent"}'s turn`}
+        </div>
+      )}
 
       {/* Main Oval Table */}
       <div className={`arena-table ${mine ? "your-turn-table" : ""} ${tablePunch ? "table-punch" : ""}`}>
@@ -554,59 +567,86 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
             <p className="waiting-sub">Share the link — friends tap it and land straight in your room.</p>
           </div>
         )}
+        {s.started && s.top && (
+          <div className={`table-log-pill ${notice ? "is-notice" : ""}`} aria-live="polite">
+            {notice ?? s.log}
+          </div>
+        )}
       </div>
 
-      {/* Status Banner */}
-      <div className={`status-bar ${mine ? "is-mine" : ""} ${timerUrgent && mine ? "timer-warn-bar" : ""}`} aria-live="polite">
+      {/* Compact Action Bar (progress line timer + turn badge + icon buttons) */}
+      <div className={`status-bar ${s.started ? "is-compact" : ""} ${mine ? "is-mine" : ""} ${timerUrgent && mine ? "timer-warn-bar" : ""}`}>
         {s.started && secondsLeft !== null && (
-          <div className="timer-track" aria-hidden="true">
+          <div
+            className="timer-track"
+            role="progressbar"
+            aria-label={`${secondsLeft} seconds left`}
+            aria-valuemin={0}
+            aria-valuemax={s.turnSeconds ?? 30}
+            aria-valuenow={secondsLeft}
+          >
             <div
               className={`timer-fill ${timerUrgent ? "urgent" : ""}`}
               style={{ width: `${timerPct}%` }}
             />
           </div>
         )}
-        <span className="status-text">{notice ?? s.log}</span>
-        <div className="status-actions">
-          {s.started && secondsLeft !== null && (
-            <span className={`timer-pill ${timerUrgent ? "urgent" : ""}`} aria-label={`${secondsLeft} seconds left`}>
-              ⏱ {secondsLeft}s
-            </span>
-          )}
-          {mine && (
-            <span className="turn-pill">
-              {s.pick > 0 ? `Pick ${s.pick}!` : "Your turn!"}
-            </span>
-          )}
-          {s.started && (
-            <>
-              {s.canPause && (
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => {
-                    playClickSound();
-                    act({ act: s.paused ? "resume" : "pause" });
-                  }}
-                >
-                  {s.paused ? "▶ Resume" : "⏸ Pause"}
-                </button>
-              )}
+        {!s.started && (
+          <span className="status-text" aria-live="polite">{notice ?? s.log}</span>
+        )}
+        {s.started && (
+          <div className="status-icon-actions">
+            {s.canPause && (
               <button
                 type="button"
-                className="btn btn-gold btn-sm hint-btn"
-                disabled={!mine || hintsLeft <= 0 || Boolean(hintTarget)}
-                onClick={handleHint}
-                title={`Use one of your ${maxHints} hints this match`}
+                className="table-icon-btn"
+                onClick={() => {
+                  playClickSound();
+                  act({ act: s.paused ? "resume" : "pause" });
+                }}
+                aria-label={s.paused ? "Resume game" : "Pause game"}
+                title={s.paused ? "Resume" : "Pause"}
               >
-                💡 Hint ({hintsLeft})
+                {s.paused ? (
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M8 5.5v13l11-6.5L8 5.5Z" />
+                  </svg>
+                ) : (
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <rect x="6" y="5" width="4.5" height="14" rx="1.2" />
+                    <rect x="13.5" y="5" width="4.5" height="14" rx="1.2" />
+                  </svg>
+                )}
               </button>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => { playClickSound(); onLeave(); }}>
-                Leave
-              </button>
-            </>
-          )}
-        </div>
+            )}
+            <button
+              type="button"
+              className="table-icon-btn is-hint"
+              disabled={!mine || hintsLeft <= 0 || Boolean(hintTarget)}
+              onClick={handleHint}
+              aria-label={`Hint (${hintsLeft} left)`}
+              title={`Use one of your ${maxHints} hints this match`}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.7.5 1 1.2 1 2v.3h6v-.3c0-.8.3-1.5 1-2A7 7 0 0 0 12 2Z" />
+              </svg>
+              <span className="icon-count">{hintsLeft}</span>
+            </button>
+            <button
+              type="button"
+              className="table-icon-btn is-leave"
+              onClick={() => { playClickSound(); onLeave(); }}
+              aria-label="Leave match"
+              title="Leave match"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" y1="12" x2="9" y2="12" />
+              </svg>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Pre-game Control Bar & Collapsible Live Rules */}
