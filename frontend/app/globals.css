@@ -1636,6 +1636,16 @@ body {
   line-height: 1;
 }
 
+.pause-card {
+  width: min(360px, 100%);
+}
+
+.pause-icon {
+  font-size: 46px;
+  line-height: 1;
+  margin-bottom: 6px;
+}
+
 /* Victory Overlay */
 .winner-backdrop {
   z-index: 45;

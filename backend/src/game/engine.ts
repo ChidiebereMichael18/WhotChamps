@@ -58,6 +58,7 @@ export type Room = {
   pick: number; pickCard?: 2 | 5 | null; rules?: Rules;
   log: string; winner: string | null; lastPoints?: number;
   turnSeconds?: number; turnEndsAt?: number | null;
+  paused?: boolean; pausedRemainingMs?: number | null;
   timer?: NodeJS.Timeout; turnTimer?: NodeJS.Timeout;
 };
 
@@ -126,7 +127,7 @@ export function start(r: Room): boolean {
   r.players.forEach((p) => { p.hand = []; draw(r, p, rules.startCards); });
   const idx = r.deck.findIndex((c) => !isActiveSpecial(rules, c.n));
   r.pile = r.deck.splice(idx >= 0 ? idx : 0, 1);
-  Object.assign(r, { turn: 0, need: null, pick: 0, pickCard: null, winner: null, lastPoints: undefined, started: true, log: "Game don start." });
+  Object.assign(r, { turn: 0, need: null, pick: 0, pickCard: null, paused: false, pausedRemainingMs: null, winner: null, lastPoints: undefined, started: true, log: "Game don start." });
   return true;
 }
 
@@ -146,7 +147,7 @@ export function play(r: Room, p: Seat, i: number, shape?: Shape): Seat | undefin
   if (!p.hand.length) {
     clearTimeout(r.timer);
     clearTimeout(r.turnTimer);
-    Object.assign(r, { started: false, winner: p.name, pick: 0, pickCard: null, need: null, turnEndsAt: null, log: `${p.name} don check up!` });
+    Object.assign(r, { started: false, winner: p.name, pick: 0, pickCard: null, need: null, turnEndsAt: null, paused: false, pausedRemainingMs: null, log: `${p.name} don check up!` });
     return p;
   }
   if (c.n === 1 && rules.holdOn) {

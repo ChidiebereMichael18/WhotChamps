@@ -31,6 +31,7 @@ export default function Lobby() {
   const [leaders, setLeaders] = useState<Leader[]>([]);
   const [busy, setBusy] = useState(false);
   const [invitedCode, setInvitedCode] = useState<string | null>(null);
+  const [joinError, setJoinError] = useState<string | null>(null);
 
   // Simple auth state (Name + Email + Password)
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -164,6 +165,7 @@ export default function Lobby() {
 
   function enter(act: "quick" | "ai" | "create" | "join") {
     playClickSound();
+    setJoinError(null);
     setBusy(true);
     const finalName = user ? user.name : name;
     try {
@@ -181,7 +183,7 @@ export default function Lobby() {
       (res: { error?: string }) => {
         setBusy(false);
         if (res?.error) {
-          alert(res.error);
+          setJoinError(res.error);
           socket.disconnect();
         } else if (invitedCode) {
           try {
@@ -334,7 +336,7 @@ export default function Lobby() {
             placeholder="Room code"
             maxLength={6}
             value={code}
-            onChange={(e) => setCode(e.target.value.toUpperCase())}
+            onChange={(e) => { setCode(e.target.value.toUpperCase()); if (joinError) setJoinError(null); }}
           />
           <button
             type="button"
@@ -345,6 +347,11 @@ export default function Lobby() {
             Join room
           </button>
         </div>
+        {joinError && (
+          <p className="auth-error" role="alert">
+            {joinError}
+          </p>
+        )}
       </section>
 
       <section className="panel leaderboard-panel">

@@ -64,7 +64,7 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
   const lastTickSec = useRef<number | null>(null);
   const prevRef = useRef<State | null>(null);
 
-  const mine = s.started && s.turn === s.me;
+  const mine = s.started && !s.paused && s.turn === s.me;
   const rules: Rules = s.rules ?? DEFAULT_RULES;
   const meName = s.players[s.me]?.name;
   const iWon = Boolean(s.winner && meName && s.winner === meName);
@@ -187,10 +187,18 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
     socket.emit("react", { text: clean });
   }
 
-  // Live server-synced countdown timer (15s normal, 20s vs Impossible AI)
+  // Live server-synced countdown timer (30s for all games; freezes when paused)
   useEffect(() => {
     lastTickSec.current = null;
-    if (!s.started || !s.turnEndsAt) {
+    if (!s.started) {
+      setTimeLeftMs(null);
+      return;
+    }
+    if (s.paused) {
+      setTimeLeftMs(s.pausedRemainingMs ?? null);
+      return;
+    }
+    if (!s.turnEndsAt) {
       setTimeLeftMs(null);
       return;
     }
@@ -207,7 +215,7 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
     update();
     const id = window.setInterval(update, 200);
     return () => window.clearInterval(id);
-  }, [s.started, s.turnEndsAt, mine]);
+  }, [s.started, s.paused, s.pausedRemainingMs, s.turnEndsAt, mine]);
 
   function flashNotice(msg: string) {
     setNotice(msg);
@@ -492,6 +500,18 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
           )}
           {s.started && (
             <>
+              {s.canPause && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => {
+                    playClickSound();
+                    act({ act: s.paused ? "resume" : "pause" });
+                  }}
+                >
+                  {s.paused ? "▶ Resume" : "⏸ Pause"}
+                </button>
+              )}
               <button
                 type="button"
                 className="btn btn-gold btn-sm hint-btn"
@@ -689,6 +709,35 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
             <button type="button" className="btn btn-ghost" onClick={() => setWhot(null)}>
               Cancel
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Pause Overlay (AI mode only) */}
+      {s.paused && s.started && (
+        <div className="modal-backdrop">
+          <div className="modal-card pause-card" role="dialog" aria-modal="true" aria-label="Game paused">
+            <div className="pause-icon">⏸</div>
+            <h3>Game Paused</h3>
+            <p className="modal-sub">
+              {secondsLeft !== null ? `Clock frozen at ${secondsLeft}s.` : "AI is waiting for you."}
+            </p>
+            <div className="winner-actions">
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => { playClickSound(); act({ act: "resume" }); }}
+              >
+                ▶ Resume
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => { playClickSound(); onLeave(); }}
+              >
+                Leave match
+              </button>
+            </div>
           </div>
         </div>
       )}

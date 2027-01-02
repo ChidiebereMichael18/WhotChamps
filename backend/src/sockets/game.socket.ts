@@ -82,14 +82,21 @@ function getTurnSeconds(_r: Room): number {
   return TURN_SECONDS;
 }
 
+function canPauseRoom(r: Room): boolean {
+  return r.started && r.players.filter((p) => !p.bot).length === 1 && r.players.some((p) => p.bot);
+}
+
 export function registerGame(io: Server) {
   const send = (r: Room) => r.players.filter((p) => !p.bot).forEach((p) =>
     io.to(p.id).emit("state", {
       code: r.code, me: r.players.indexOf(p), started: r.started, turn: r.turn, need: r.need,
       pick: r.pick, pickCard: r.pickCard ?? null, rules: r.rules ?? DEFAULT_RULES,
       ranked: Boolean(p.userId),
+      canPause: canPauseRoom(r),
+      paused: Boolean(r.paused),
       turnSeconds: r.turnSeconds ?? getTurnSeconds(r),
-      turnEndsAt: r.turnEndsAt ?? null,
+      turnEndsAt: r.paused ? null : r.turnEndsAt ?? null,
+      pausedRemainingMs: r.paused ? r.pausedRemainingMs ?? null : null,
       log: r.log, winner: r.winner, top: r.pile.length ? top(r) : null,
       deckCount: r.deck.length,
       pileCount: r.pile.length,
@@ -128,35 +135,38 @@ export function registerGame(io: Server) {
     }
   }
 
-  function armTurnTimer(r: Room) {
+  function armTurnTimer(r: Room, overrideMs?: number) {
     clearTimeout(r.turnTimer);
+    if (r.paused) return;
     const active = r.players[r.turn];
     if (!r.started || !active || active.bot) {
       r.turnEndsAt = null;
       return;
     }
     const secs = getTurnSeconds(r);
+    const durationMs = overrideMs !== undefined ? Math.max(1000, overrideMs) : secs * 1000;
     r.turnSeconds = secs;
-    r.turnEndsAt = Date.now() + secs * 1000;
+    r.turnEndsAt = Date.now() + durationMs;
     const targetSeat = active;
     r.turnTimer = setTimeout(() => {
-      if (!r.started || r.players[r.turn] !== targetSeat || targetSeat.bot) return;
+      if (!r.started || r.paused || r.players[r.turn] !== targetSeat || targetSeat.bot) return;
       if (market(r, targetSeat)) {
         r.log = `${r.log} (time up)`;
         armTurnTimer(r);
         send(r);
         runBot(r);
       }
-    }, secs * 1000);
+    }, durationMs);
   }
 
   function runBot(r: Room) {
     clearTimeout(r.timer);
+    if (r.paused) return;
     const active = r.players[r.turn];
     if (!r.started || !active?.bot) return;
     const delay = BOT_DELAY[active.difficulty ?? "hard"];
     r.timer = setTimeout(() => {
-      if (!r.started || !r.players[r.turn]?.bot) return;
+      if (!r.started || r.paused || !r.players[r.turn]?.bot) return;
       const p = r.players[r.turn];
       const move = chooseBotMove(r, p);
       if (!move) market(r, p);
@@ -197,8 +207,17 @@ export function registerGame(io: Server) {
       let r = act === "join" ? rooms.get(normalizedCode)
         : act === "quick" ? [...rooms.values()].find((x) => x.open && !x.started && x.players.length < 4)
         : undefined;
-      if (act === "join" && (!normalizedCode || !r || r.started || r.players.length >= 4))
-        return reply({ error: "Room not found, full or already playing." });
+      if (act === "join") {
+        if (!normalizedCode || !r) {
+          return reply({ error: "Room not found. Check the room code and try again." });
+        }
+        if (r.started) {
+          return reply({ error: "A game is already in progress in this room." });
+        }
+        if (r.players.length >= 4) {
+          return reply({ error: "This room is full (4/4 players)." });
+        }
+      }
 
       let authedUser: { id: string; name: string; avatar: string } | null = null;
       const tokenPayload = verifyToken(token);
@@ -231,8 +250,9 @@ export function registerGame(io: Server) {
           winner: null,
         };
         rooms.set(r.code, r);
-      } else if (act === "join" && (r.started || r.players.length >= 4)) {
-        return reply({ error: "Room not found, full or already playing." });
+      } else if (act === "join") {
+        if (r.started) return reply({ error: "A game is already in progress in this room." });
+        if (r.players.length >= 4) return reply({ error: "This room is full (4/4 players)." });
       }
       const rawName = authedUser ? authedUser.name : data?.name;
       const name = uniqueName(r, rawName);
@@ -276,7 +296,23 @@ export function registerGame(io: Server) {
           changed = true;
         }
         if (act === "start" && r.players.length > 1) changed = start(r);
-      } else if (r.players[r.turn] === p) {
+      } else if (act === "pause" && canPauseRoom(r) && !r.paused) {
+        r.paused = true;
+        r.pausedRemainingMs = r.turnEndsAt ? Math.max(1000, r.turnEndsAt - Date.now()) : null;
+        r.turnEndsAt = null;
+        clearTimeout(r.timer);
+        clearTimeout(r.turnTimer);
+        send(r);
+        return;
+      } else if (act === "resume" && canPauseRoom(r) && r.paused) {
+        r.paused = false;
+        const remaining = r.pausedRemainingMs ?? undefined;
+        r.pausedRemainingMs = null;
+        armTurnTimer(r, remaining);
+        send(r);
+        runBot(r);
+        return;
+      } else if (!r.paused && r.players[r.turn] === p) {
         if (act === "play") {
           const prevLen = r.pile.length;
           finish(r, play(r, p, Number(i), shape));

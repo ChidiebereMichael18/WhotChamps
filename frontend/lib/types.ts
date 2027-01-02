@@ -51,8 +51,11 @@ export type State = {
   pickCard?: 2 | 5 | null;
   rules: Rules;
   ranked?: boolean;
+  canPause?: boolean;
+  paused?: boolean;
   turnSeconds?: number;
   turnEndsAt?: number | null;
+  pausedRemainingMs?: number | null;
   log: string;
   winner: string | null;
   top: Card | null;
