@@ -62,21 +62,52 @@ export default function Home() {
     const tryResume = () => {
       const saved = getActiveSession();
       if (!saved) return;
-      if (!socket.connected) socket.connect();
+      if (!socket.connected) {
+        socket.connect();
+        return;
+      }
       socket.emit("resume", saved, (res: { error?: string }) => {
-        if (res?.error) clearActiveSession();
+        if (res?.error) {
+          clearActiveSession();
+          setState(null);
+        }
       });
+    };
+
+    const onConnect = () => {
+      const saved = getActiveSession();
+      if (!saved) return;
+      socket.emit("resume", saved, (res: { error?: string }) => {
+        if (res?.error) {
+          clearActiveSession();
+          setState(null);
+        }
+      });
+    };
+
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        tryResume();
+      }
+    };
+
+    const lost = () => {
+      // Only return to lobby immediately if the user has no active session to resume
+      if (!getActiveSession()) setState(null);
     };
 
     tryResume();
 
-    const lost = () => setState(null);
+    socket.on("connect", onConnect);
     socket.on("state", setState);
     socket.on("disconnect", lost);
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       onTrackChange(null);
       window.removeEventListener("pointerdown", unlock);
       window.removeEventListener("keydown", unlock);
+      document.removeEventListener("visibilitychange", onVisibility);
+      socket.off("connect", onConnect);
       socket.off("state", setState);
       socket.off("disconnect", lost);
     };

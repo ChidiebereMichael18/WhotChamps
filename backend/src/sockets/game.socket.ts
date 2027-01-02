@@ -79,6 +79,7 @@ function uniqueName(r: Room, raw: unknown): string {
 const TURN_SECONDS = 30;
 const MATCH_WAIT_SECONDS = 60;
 const RECONNECT_GRACE_MS = 20_000;
+const LOBBY_GRACE_MS = 120_000; // keep waiting rooms alive 2 min when switching apps to share links
 
 function getTurnSeconds(_r: Room): number {
   return TURN_SECONDS;
@@ -459,18 +460,15 @@ export function registerGame(io: Server) {
       const r = room, s = seat;
       // Ignore stale disconnect if seat already reattached to a newer socket
       if (s.id !== socket.id) return;
-      if (!r.started) {
-        dropSeatNow(r, s);
-        return;
-      }
-      // 20-second reconnect grace window during active matches
+      // Keep both active games (20s) and waiting rooms (2 min) alive across app switches
       s.connected = false;
+      const graceMs = r.started ? RECONNECT_GRACE_MS : LOBBY_GRACE_MS;
       clearTimeout(s.reconnectTimer);
       s.reconnectTimer = setTimeout(() => {
         if (s.connected === false && !s.bot) {
           dropSeatNow(r, s);
         }
-      }, RECONNECT_GRACE_MS);
+      }, graceMs);
       send(r);
     });
   });

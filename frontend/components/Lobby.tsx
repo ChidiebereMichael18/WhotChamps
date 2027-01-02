@@ -2,7 +2,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { PLAYER_AVATARS } from "../lib/avatars";
 import { AuthUser, clearToken, fetchMe, getToken, loginAccount, registerAccount } from "../lib/auth";
-import { saveActiveSession } from "../lib/session";
+import { clearActiveSession, saveActiveSession } from "../lib/session";
 import { API, socket } from "../lib/socket";
 import { playClickSound } from "../lib/sound";
 import {
@@ -166,6 +166,7 @@ export default function Lobby() {
 
   function enter(act: "quick" | "ai" | "create" | "join") {
     playClickSound();
+    clearActiveSession();
     setJoinError(null);
     setBusy(true);
     const finalName = user ? user.name : name;

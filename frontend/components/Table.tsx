@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { buildWinShareImage } from "../lib/shareCard";
 import { socket } from "../lib/socket";
 import {
   playCardSound,
@@ -265,14 +266,20 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
 
   async function shareResult() {
     playClickSound();
-    const url = typeof window !== "undefined" ? window.location.origin : "";
-    const ptsText = iWon && s.lastPoints && s.lastPoints > 0 ? ` (+${s.lastPoints} pts)` : "";
-    const text = iWon
-      ? `🏆 Check up! I just won on Whot Champions as ${s.winner}${ptsText}! Think you can beat me?`
-      : `🎲 ${s.winner} just checked up on Whot Champions! Come play a rematch!`;
+    const origin = typeof window !== "undefined" ? window.location.origin : "https://whotchamps.vercel.app";
+    const winnerName = s.winner || "Champion";
+    const pts = iWon && s.lastPoints && s.lastPoints > 0 ? s.lastPoints : 0;
+    const url = `${origin}/win?name=${encodeURIComponent(winnerName)}${pts ? `&pts=${pts}` : ""}`;
+    const ptsText = pts ? ` (+${pts} ${pts === 1 ? "pt" : "pts"})` : "";
+    const text = `🏆 Check up! I just won on Whot Champions as ${winnerName}${ptsText}! Think you can beat me?`;
     try {
+      const file = await buildWinShareImage({ winner: winnerName, points: pts, siteUrl: origin });
       if (navigator.share) {
-        await navigator.share({ title: "Whot Champions", text, url });
+        if (file && navigator.canShare?.({ files: [file] })) {
+          await navigator.share({ title: "Whot Champions", text, url, files: [file] });
+        } else {
+          await navigator.share({ title: "Whot Champions", text, url });
+        }
         setShareState("shared");
         setTimeout(() => setShareState("idle"), 2000);
         return;
@@ -280,7 +287,7 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
     } catch {
       // fallback to clipboard copy
     }
-    navigator.clipboard?.writeText(`${text} ${url}`).then(() => {
+    navigator.clipboard?.writeText(`${text}\n${url}`).then(() => {
       setShareState("copied");
       setTimeout(() => setShareState("idle"), 2000);
     }).catch(() => {});
