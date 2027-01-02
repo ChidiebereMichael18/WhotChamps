@@ -6,7 +6,7 @@ const CREATOR = {
   label: "MIKE",
   name: "Chidiebere Michael",
   handle: "@ChidiebereMichael18",
-  bio: "Software engineer crafting web apps, tools, and interactive experiences.",
+  bio: "Software engineer crafting applications, tools, and interactive experiences.",
   avatar: "crown",
   github: "https://github.com/ChidiebereMichael18",
   portfolio: "https://mikebytes.vercel.app",

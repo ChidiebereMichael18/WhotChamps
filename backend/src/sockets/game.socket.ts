@@ -77,7 +77,7 @@ function uniqueName(r: Room, raw: unknown): string {
 }
 
 const TURN_SECONDS = 30;
-const MATCH_WAIT_SECONDS = 15;
+const MATCH_WAIT_SECONDS = 60;
 
 function getTurnSeconds(_r: Room): number {
   return TURN_SECONDS;
