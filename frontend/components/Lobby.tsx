@@ -314,7 +314,7 @@ export default function Lobby() {
             Play AI ({difficulty})
           </button>
           <button type="button" className="btn btn-accent" disabled={busy} onClick={() => enter("quick")}>
-            Quick match
+            Random online
           </button>
           <button type="button" className="btn" disabled={busy} onClick={() => enter("create")}>
             Create room
@@ -323,9 +323,9 @@ export default function Lobby() {
 
         {invitedCode && (
           <div className="invite-banner">
-            <span>You&apos;re invited to room <strong>{invitedCode}</strong>!</span>
+            <span>⚔️ Challenge from a friend! Room <strong>{invitedCode}</strong></span>
             <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => enter("join")}>
-              Join now
+              Accept
             </button>
           </div>
         )}

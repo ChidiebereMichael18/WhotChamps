@@ -82,8 +82,8 @@ export function announceMove(
     const cleanWinner = opts.winner.replace(/\s+AI$/, "");
     speakCallout(
       opts.iWon
-        ? `Check up! ${cleanWinner} don win! Congratulations!`
-        : `Check up! ${opts.winner} wins. Better luck next time!`,
+        ? `Check up! ${cleanWinner} don win!`
+        : `Check up! ${opts.winner} wins.`,
       {
         interrupt: true,
         rate: opts.iWon ? 1.0 : 0.96,

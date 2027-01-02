@@ -55,6 +55,7 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
   const [shakeIdx, setShakeIdx] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [timeLeftMs, setTimeLeftMs] = useState<number | null>(null);
+  const [matchLeftSec, setMatchLeftSec] = useState<number | null>(null);
   const [reactions, setReactions] = useState<Record<number, Reaction>>({});
   const [chatText, setChatText] = useState("");
   const [deckBump, setDeckBump] = useState(false);
@@ -217,6 +218,19 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
     return () => window.clearInterval(id);
   }, [s.started, s.paused, s.pausedRemainingMs, s.turnEndsAt, mine]);
 
+  // Live countdown while searching for a random online player
+  useEffect(() => {
+    if (!s.matchmaking || s.started || !s.matchEndsAt) {
+      setMatchLeftSec(null);
+      return;
+    }
+    const endsAt = s.matchEndsAt;
+    const tick = () => setMatchLeftSec(Math.max(0, Math.ceil((endsAt - Date.now()) / 1000)));
+    tick();
+    const id = window.setInterval(tick, 250);
+    return () => window.clearInterval(id);
+  }, [s.matchmaking, s.started, s.matchEndsAt]);
+
   function flashNotice(msg: string) {
     setNotice(msg);
     if (noticeTimer.current !== null) window.clearTimeout(noticeTimer.current);
@@ -234,10 +248,10 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
   async function shareInvite() {
     playClickSound();
     const url = typeof window !== "undefined" ? `${window.location.origin}/?room=${s.code}` : "";
-    const text = `Join my Whot Champions table! Room code: ${s.code}`;
+    const text = "⚔️ Challenge me on Whot Champions! Think you can beat me? Tap to play:";
     try {
       if (navigator.share) {
-        await navigator.share({ title: "Whot Champions", text, url });
+        await navigator.share({ title: "Challenge me on Whot Champions!", text, url });
         return;
       }
     } catch {
@@ -245,7 +259,7 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
     }
     navigator.clipboard?.writeText(`${text}\n${url}`).then(() => {
       setCopied(true);
-      setTimeout(() => setCopied(false), 1600);
+      setTimeout(() => setCopied(false), 1800);
     }).catch(() => {});
   }
 
@@ -459,19 +473,42 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
               </span>
             </div>
           </div>
-        ) : (
-          <div className="waiting-box">
-            <div className="waiting-label">Room Code</div>
-            <div className="room-code">{s.code}</div>
+        ) : s.matchmaking ? (
+          <div className="waiting-box matchmaking-box">
+            <div className="radar-ring" aria-hidden="true">⚔️</div>
+            <div className="waiting-label">Random Online Match</div>
+            <h2 className="match-title">Finding a worthy opponent...</h2>
+            <p className="waiting-sub">
+              {matchLeftSec !== null && matchLeftSec > 0
+                ? `No one yet? Random AI challenger joins in ${matchLeftSec}s`
+                : "Matching you with an AI challenger now..."}
+            </p>
             <div className="waiting-actions">
-              <button type="button" className="btn btn-gold" onClick={copyCode}>
-                {copied ? "Copied!" : "Copy code"}
+              <button
+                type="button"
+                className="btn btn-gold"
+                onClick={() => { playClickSound(); act({ act: "match_now" }); }}
+              >
+                ⚡ Play AI now
               </button>
-              <button type="button" className="btn btn-ghost" onClick={shareInvite}>
-                📤 Share invite
+              <button type="button" className="btn btn-ghost" onClick={() => { playClickSound(); onLeave(); }}>
+                Cancel
               </button>
             </div>
-            <p className="waiting-sub">Share with friends (2–4 players) or add an AI challenger below.</p>
+          </div>
+        ) : (
+          <div className="waiting-box">
+            <div className="waiting-label">Challenge Link Ready</div>
+            <div className="room-code">{s.code}</div>
+            <div className="waiting-actions">
+              <button type="button" className="btn btn-gold" onClick={shareInvite}>
+                {copied ? "Link copied!" : "⚔️ Challenge a friend"}
+              </button>
+              <button type="button" className="btn btn-ghost" onClick={copyCode}>
+                Copy code
+              </button>
+            </div>
+            <p className="waiting-sub">Share the link — friends tap it and land straight in your room.</p>
           </div>
         )}
       </div>
@@ -543,7 +580,7 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
       )}
 
       {/* Pre-game Control Bar & Live Rules */}
-      {!s.started && !s.winner && (
+      {!s.started && !s.winner && !s.matchmaking && (
         <div className="pregame-wrap">
           <div className="rules-box room-rules-box">
             <div className="rules-header static">

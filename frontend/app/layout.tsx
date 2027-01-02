@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import BuiltByBadge from "../components/BuiltByBadge";
 import "./globals.css";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
@@ -104,6 +105,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
         {children}
+        <BuiltByBadge />
       </body>
     </html>
   );

@@ -77,9 +77,14 @@ function uniqueName(r: Room, raw: unknown): string {
 }
 
 const TURN_SECONDS = 30;
+const MATCH_WAIT_SECONDS = 15;
 
 function getTurnSeconds(_r: Room): number {
   return TURN_SECONDS;
+}
+
+function randomDifficulty(): Difficulty {
+  return DIFFICULTIES[randomInt(DIFFICULTIES.length)];
 }
 
 function canPauseRoom(r: Room): boolean {
@@ -94,6 +99,8 @@ export function registerGame(io: Server) {
       ranked: Boolean(p.userId),
       canPause: canPauseRoom(r),
       paused: Boolean(r.paused),
+      matchmaking: Boolean(r.open && !r.started && r.matchEndsAt),
+      matchEndsAt: !r.started ? r.matchEndsAt ?? null : null,
       turnSeconds: r.turnSeconds ?? getTurnSeconds(r),
       turnEndsAt: r.paused ? null : r.turnEndsAt ?? null,
       pausedRemainingMs: r.paused ? r.pausedRemainingMs ?? null : null,
@@ -175,6 +182,30 @@ export function registerGame(io: Server) {
       send(r);
       runBot(r);
     }, delay);
+  }
+
+  function startWithRandomBot(r: Room) {
+    clearTimeout(r.matchTimer);
+    r.matchEndsAt = null;
+    if (r.started || !r.players.some((p) => !p.bot)) return;
+    const diff = randomDifficulty();
+    addBot(r, diff);
+    r.open = false;
+    start(r);
+    r.log = `Matched with ${r.players.find((p) => p.bot)?.name} (${diff})! Game don start.`;
+    armTurnTimer(r);
+    send(r);
+    runBot(r);
+  }
+
+  function armMatchTimer(r: Room) {
+    clearTimeout(r.matchTimer);
+    if (!r.open || r.started || r.players.length >= 2) {
+      r.matchEndsAt = null;
+      return;
+    }
+    r.matchEndsAt = Date.now() + MATCH_WAIT_SECONDS * 1000;
+    r.matchTimer = setTimeout(() => startWithRandomBot(r), MATCH_WAIT_SECONDS * 1000);
   }
 
   const addBot = (r: Room, difficulty: Difficulty = "hard") => {
@@ -267,10 +298,20 @@ export function registerGame(io: Server) {
       };
       room = r;
       r.players.push(seat);
+      const matchedQuick = act === "quick" && r.players.length >= 2;
       if (act === "ai") {
         addBot(r, sanitizeDifficulty(difficulty));
         start(r);
         armTurnTimer(r);
+      } else if (matchedQuick) {
+        clearTimeout(r.matchTimer);
+        r.matchEndsAt = null;
+        r.open = false;
+        start(r);
+        r.log = "Opponent found! Game don start.";
+        armTurnTimer(r);
+      } else if (act === "quick") {
+        armMatchTimer(r);
       }
       reply({});
       send(r);
@@ -290,6 +331,10 @@ export function registerGame(io: Server) {
       let changed = false;
       if (!r.started) {
         if (act === "addbot") changed = addBot(r, sanitizeDifficulty(difficulty));
+        if (act === "match_now" && r.open && r.players.length === 1) {
+          startWithRandomBot(r);
+          return;
+        }
         if (act === "rules") {
           r.rules = sanitizeRules(rules, r.rules ?? DEFAULT_RULES);
           r.log = "Rules updated";
@@ -356,7 +401,9 @@ export function registerGame(io: Server) {
       if (!room.players.length || room.players.every((p) => p.bot)) {
         clearTimeout(room.timer);
         clearTimeout(room.turnTimer);
+        clearTimeout(room.matchTimer);
         room.turnEndsAt = null;
+        room.matchEndsAt = null;
         rooms.delete(room.code);
       } else {
         if (room.players[room.turn] === seat) armTurnTimer(room);

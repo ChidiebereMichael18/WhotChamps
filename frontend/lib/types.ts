@@ -53,6 +53,8 @@ export type State = {
   ranked?: boolean;
   canPause?: boolean;
   paused?: boolean;
+  matchmaking?: boolean;
+  matchEndsAt?: number | null;
   turnSeconds?: number;
   turnEndsAt?: number | null;
   pausedRemainingMs?: number | null;

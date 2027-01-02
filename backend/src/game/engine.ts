@@ -59,7 +59,8 @@ export type Room = {
   log: string; winner: string | null; lastPoints?: number;
   turnSeconds?: number; turnEndsAt?: number | null;
   paused?: boolean; pausedRemainingMs?: number | null;
-  timer?: NodeJS.Timeout; turnTimer?: NodeJS.Timeout;
+  matchEndsAt?: number | null;
+  timer?: NodeJS.Timeout; turnTimer?: NodeJS.Timeout; matchTimer?: NodeJS.Timeout;
 };
 
 const getRules = (r: Room): Rules => r.rules ?? DEFAULT_RULES;
@@ -119,6 +120,7 @@ export function start(r: Room): boolean {
   if (r.players.length < 2) return false;
   clearTimeout(r.timer);
   clearTimeout(r.turnTimer);
+  clearTimeout(r.matchTimer);
   const rules = getRules(r);
   r.rules = rules;
   const cards: Card[] = SHAPES.flatMap((s) => NUMS[s].map((n) => ({ s, n })));
@@ -127,7 +129,7 @@ export function start(r: Room): boolean {
   r.players.forEach((p) => { p.hand = []; draw(r, p, rules.startCards); });
   const idx = r.deck.findIndex((c) => !isActiveSpecial(rules, c.n));
   r.pile = r.deck.splice(idx >= 0 ? idx : 0, 1);
-  Object.assign(r, { turn: 0, need: null, pick: 0, pickCard: null, paused: false, pausedRemainingMs: null, winner: null, lastPoints: undefined, started: true, log: "Game don start." });
+  Object.assign(r, { turn: 0, need: null, pick: 0, pickCard: null, paused: false, pausedRemainingMs: null, matchEndsAt: null, winner: null, lastPoints: undefined, started: true, log: "Game don start." });
   return true;
 }
 
