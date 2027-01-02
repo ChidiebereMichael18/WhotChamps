@@ -83,11 +83,11 @@ export function announceMove(
     speakCallout(
       opts.iWon
         ? `Check up! ${cleanWinner} don win! Congratulations!`
-        : `Check up! ${opts.winner} takes the crown!`,
+        : `Check up! ${opts.winner} wins. Better luck next time!`,
       {
         interrupt: true,
-        rate: 1.0,
-        pitch: 1.08,
+        rate: opts.iWon ? 1.0 : 0.96,
+        pitch: opts.iWon ? 1.08 : 0.9,
       },
     );
     return;

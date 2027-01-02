@@ -1671,6 +1671,31 @@ body {
   background: linear-gradient(180deg, #fee2e2 0%, #ffffff 65%);
 }
 
+.winner-loss {
+  background: linear-gradient(180deg, #e5e7eb 0%, #f9fafb 68%);
+  border-color: #374151;
+}
+
+.loss-icon {
+  font-size: 48px;
+  line-height: 1;
+  margin-bottom: 8px;
+}
+
+.loss-eyebrow {
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: #b91c1c;
+}
+
+.loss-sub {
+  margin: 0 0 18px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #4b5563;
+}
+
 .winner-crown {
   font-size: 52px;
   line-height: 1;

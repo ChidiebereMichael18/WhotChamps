@@ -340,7 +340,7 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
 
   return (
     <div className="game-wrap">
-      <Confetti key={confettiKey} active={Boolean(s.winner)} />
+      <Confetti key={confettiKey} active={iWon} />
 
       {/* Player Seats Bar */}
       <div className="seats-bar">
@@ -742,56 +742,82 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
         </div>
       )}
 
-      {/* Victory Celebration Overlay */}
+      {/* End-of-Round Overlay (Win vs Loss) */}
       {s.winner && (
         <div className="modal-backdrop winner-backdrop">
-          <div className={`winner-card ${iWon ? "winner-you" : "winner-other"}`}>
-            <div className="winner-crown">{iWon ? "🏆" : "🎲"}</div>
-            <Avatar avatar={winnerPlayer?.avatar} name={s.winner} size={76} className="winner-avatar" />
-            <div className="winner-eyebrow">{iWon ? "CHECK UP! YOU WON!" : "ROUND OVER"}</div>
-            <h2 className="winner-title">{s.winner} takes the crown!</h2>
-            {iWon && s.lastPoints !== null && s.lastPoints > 0 && (
-              <div className="points-burst">+{s.lastPoints} {s.lastPoints === 1 ? "point" : "points"} on leaderboard</div>
-            )}
-            {iWon && s.ranked === false && (
-              <p className="guest-note">Sign in from the lobby to save your wins on the leaderboard.</p>
-            )}
-            <div className="winner-actions">
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => { playClickSound(); act({ act: "start" }); }}
-              >
-                Play again
-              </button>
-              <button
-                type="button"
-                className="btn btn-gold"
-                onClick={shareResult}
-              >
-                {shareState === "copied"
-                  ? "Copied!"
-                  : shareState === "shared"
-                    ? "Shared!"
-                    : "📤 Share win"}
-              </button>
-              <button
-                type="button"
-                className="btn btn-accent"
-                onClick={replayConfetti}
-                title="Replay confetti and victory voice"
-              >
-                🎉 Celebrate
-              </button>
-              <button
-                type="button"
-                className="btn btn-ghost"
-                onClick={() => { playClickSound(); onLeave(); }}
-              >
-                Back to lobby
-              </button>
+          {iWon ? (
+            <div className="winner-card winner-you" role="dialog" aria-modal="true" aria-label="You won">
+              <div className="winner-crown">🏆</div>
+              <Avatar avatar={winnerPlayer?.avatar} name={s.winner} size={76} className="winner-avatar" />
+              <div className="winner-eyebrow">CHECK UP! YOU WON!</div>
+              <h2 className="winner-title">{s.winner} takes the crown!</h2>
+              {s.lastPoints !== null && s.lastPoints > 0 && (
+                <div className="points-burst">+{s.lastPoints} {s.lastPoints === 1 ? "point" : "points"} on leaderboard</div>
+              )}
+              {s.ranked === false && (
+                <p className="guest-note">Sign in from the lobby to save your wins on the leaderboard.</p>
+              )}
+              <div className="winner-actions">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => { playClickSound(); act({ act: "start" }); }}
+                >
+                  Play again
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-gold"
+                  onClick={shareResult}
+                >
+                  {shareState === "copied"
+                    ? "Copied!"
+                    : shareState === "shared"
+                      ? "Shared!"
+                      : "📤 Share win"}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-accent"
+                  onClick={replayConfetti}
+                  title="Replay confetti and victory voice"
+                >
+                  🎉 Celebrate
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => { playClickSound(); onLeave(); }}
+                >
+                  Back to lobby
+                </button>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="winner-card winner-loss" role="dialog" aria-modal="true" aria-label="You lost">
+              <div className="loss-icon">😔</div>
+              <Avatar avatar={winnerPlayer?.avatar} name={s.winner} size={72} className="winner-avatar" />
+              <div className="loss-eyebrow">YOU LOST</div>
+              <h2 className="winner-title">{s.winner} checked up first</h2>
+              <p className="loss-sub">Tough round — shake it off and run it back!</p>
+              <div className="winner-actions">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => { playClickSound(); act({ act: "start" }); }}
+                >
+                  🔁 Rematch
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => { playClickSound(); onLeave(); }}
+                >
+                  Back to lobby
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>
