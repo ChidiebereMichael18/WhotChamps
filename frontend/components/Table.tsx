@@ -70,8 +70,9 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
   const [chatText, setChatText] = useState("");
   const [deckBump, setDeckBump] = useState(false);
   const [tablePunch, setTablePunch] = useState(false);
-  const [rotated, setRotated] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [gmToast, setGmToast] = useState<string | null>(null);
+  const matchMenuRef = useRef<HTMLDivElement | null>(null);
   const gmTimer = useRef<number | null>(null);
   const noticeTimer = useRef<number | null>(null);
   const reactionTimers = useRef<Map<number, number>>(new Map());
@@ -181,6 +182,18 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
     if (gmTimer.current !== null) window.clearTimeout(gmTimer.current);
     reactionTimers.current.forEach((tid) => window.clearTimeout(tid));
   }, []);
+
+  // Close match hamburger menu when clicking outside
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onDown = (e: PointerEvent) => {
+      if (matchMenuRef.current && !matchMenuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    window.addEventListener("pointerdown", onDown);
+    return () => window.removeEventListener("pointerdown", onDown);
+  }, [menuOpen]);
 
   // Silent live reactions & quick chat (no sound played)
   useEffect(() => {
@@ -380,83 +393,108 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
   const timerPct = timeLeftMs !== null ? Math.max(0, Math.min(100, (timeLeftMs / totalMs) * 100)) : 0;
   const timerUrgent = secondsLeft !== null && secondsLeft <= 5;
 
-  async function toggleRotate() {
-    playClickSound();
-    const orientation = (typeof screen !== "undefined" ? screen.orientation : undefined) as
-      | (ScreenOrientation & { lock?: (o: string) => Promise<void>; unlock?: () => void })
-      | undefined;
-
-    if (rotated) {
-      setRotated(false);
-      try { orientation?.unlock?.(); } catch { /* ignore */ }
-      try { if (document.fullscreenElement) await document.exitFullscreen?.(); } catch { /* ignore */ }
-      return;
-    }
-
-    // Try native fullscreen + landscape lock first (Android Chrome); fall back to CSS rotation (iOS Safari)
-    try {
-      if (orientation?.lock) {
-        if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
-          await document.documentElement.requestFullscreen();
-        }
-        await orientation.lock("landscape");
-        setRotated(false);
-        return;
-      }
-    } catch {
-      // Fallback to CSS rotation below
-    }
-    setRotated(true);
-  }
-
   return (
-    <div className={`game-wrap ${rotated ? "is-rotated" : ""}`}>
+    <div className="game-wrap">
       <Confetti key={confettiKey} active={iWon} />
 
-      {/* Player Seats Bar */}
-      <div className="seats-bar">
-        {s.players.map((p, i) => {
-          const isTurn = s.started && i === s.turn;
-          const isMe = i === s.me;
-          return (
-            <div key={i} className={`seat-pill ${isTurn ? "active" : ""} ${isMe ? "is-me" : ""}`}>
-              {reactions[i] && (
-                <div key={reactions[i].id} className="reaction-bubble" role="status">
-                  {reactions[i].text}
-                </div>
-              )}
-              <Avatar avatar={p.avatar} name={p.name} size={28} />
-              <div className="seat-meta">
-                <div className="seat-name">
-                  {p.name}
-                  {isMe && <span className="you-tag">YOU</span>}
-                  {p.bot && p.difficulty && (
-                    <span className={`bot-tag bot-${p.difficulty}`}>{p.difficulty}</span>
-                  )}
-                </div>
-                <div className="seat-cards">
-                  {p.offline ? (
-                    <span className="offline-tag">Reconnecting...</span>
-                  ) : s.started ? (
-                    p.cards === 1 ? (
-                      <span className="last-card-tag">LAST CARD!</span>
+      {/* Player Seats Bar + Hamburger Menu */}
+      <div className="seats-row">
+        <div className="seats-bar">
+          {s.players.map((p, i) => {
+            const isTurn = s.started && i === s.turn;
+            const isMe = i === s.me;
+            return (
+              <div key={i} className={`seat-pill ${isTurn ? "active" : ""} ${isMe ? "is-me" : ""}`}>
+                {reactions[i] && (
+                  <div key={reactions[i].id} className="reaction-bubble" role="status">
+                    {reactions[i].text}
+                  </div>
+                )}
+                <Avatar avatar={p.avatar} name={p.name} size={28} />
+                <div className="seat-meta">
+                  <div className="seat-name">
+                    {p.name}
+                    {isMe && <span className="you-tag">YOU</span>}
+                    {p.bot && p.difficulty && (
+                      <span className={`bot-tag bot-${p.difficulty}`}>{p.difficulty}</span>
+                    )}
+                  </div>
+                  <div className="seat-cards">
+                    {p.offline ? (
+                      <span className="offline-tag">Reconnecting...</span>
+                    ) : s.started ? (
+                      p.cards === 1 ? (
+                        <span className="last-card-tag">LAST CARD!</span>
+                      ) : (
+                        `${p.cards} cards`
+                      )
+                    ) : isTurn ? (
+                      "Playing"
                     ) : (
-                      `${p.cards} cards`
-                    )
-                  ) : isTurn ? (
-                    "Playing"
-                  ) : (
-                    "Ready"
-                  )}
+                      "Ready"
+                    )}
+                  </div>
                 </div>
+                {isTurn && <span className="turn-dot" aria-label="Active turn" />}
               </div>
-              {isTurn && <span className="turn-dot" aria-label="Active turn" />}
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
+
+        {s.started && (
+          <div className="match-menu-wrap" ref={matchMenuRef}>
+            <button
+              type="button"
+              className={`match-menu-btn ${menuOpen ? "open" : ""}`}
+              onClick={() => { playClickSound(); setMenuOpen((v) => !v); }}
+              aria-label="Match menu"
+              aria-expanded={menuOpen}
+              aria-haspopup="menu"
+              title="Match menu"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
+                <line x1="4" y1="6.5" x2="20" y2="6.5" />
+                <line x1="4" y1="12" x2="20" y2="12" />
+                <line x1="4" y1="17.5" x2="20" y2="17.5" />
+              </svg>
+            </button>
+            {menuOpen && (
+              <div className="match-menu-popover" role="menu">
+                {s.canPause && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="match-menu-item"
+                    onClick={() => {
+                      playClickSound();
+                      setMenuOpen(false);
+                      act({ act: s.paused ? "resume" : "pause" });
+                    }}
+                  >
+                    <span>{s.paused ? "▶" : "⏸"}</span>
+                    <span>{s.paused ? "Resume" : "Pause"}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="match-menu-item is-danger"
+                  onClick={() => {
+                    playClickSound();
+                    setMenuOpen(false);
+                    onLeave();
+                  }}
+                >
+                  <span>🚪</span>
+                  <span>Leave match</span>
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
-      {/* Big Turn Callout outside the box */}
+      {/* Big Turn Callout outside the box + slim timer line */}
       {s.started && !s.winner && (
         <div
           className={`turn-banner ${mine ? (s.pick > 0 ? "is-danger" : "is-mine") : "is-waiting"}`}
@@ -469,6 +507,22 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
                 ? `PICK ${s.pick}!`
                 : "YOUR TURN!"
               : `${s.players[s.turn]?.name ?? "Opponent"}'s turn`}
+        </div>
+      )}
+
+      {s.started && secondsLeft !== null && (
+        <div
+          className="timer-bar-slim"
+          role="progressbar"
+          aria-label={`${secondsLeft} seconds left`}
+          aria-valuemin={0}
+          aria-valuemax={s.turnSeconds ?? 30}
+          aria-valuenow={secondsLeft}
+        >
+          <div
+            className={`timer-fill ${timerUrgent ? "urgent" : ""}`}
+            style={{ width: `${timerPct}%` }}
+          />
         </div>
       )}
 
@@ -604,93 +658,12 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
         )}
       </div>
 
-      {/* Compact Action Bar (progress line timer + turn badge + icon buttons) */}
-      <div className={`status-bar ${s.started ? "is-compact" : ""} ${mine ? "is-mine" : ""} ${timerUrgent && mine ? "timer-warn-bar" : ""}`}>
-        {s.started && secondsLeft !== null && (
-          <div
-            className="timer-track"
-            role="progressbar"
-            aria-label={`${secondsLeft} seconds left`}
-            aria-valuemin={0}
-            aria-valuemax={s.turnSeconds ?? 30}
-            aria-valuenow={secondsLeft}
-          >
-            <div
-              className={`timer-fill ${timerUrgent ? "urgent" : ""}`}
-              style={{ width: `${timerPct}%` }}
-            />
-          </div>
-        )}
-        {!s.started && (
-          <span className="status-text" aria-live="polite">{notice ?? s.log}</span>
-        )}
-        {s.started && (
-          <div className="status-icon-actions">
-            {s.canPause && (
-              <button
-                type="button"
-                className="table-icon-btn"
-                onClick={() => {
-                  playClickSound();
-                  act({ act: s.paused ? "resume" : "pause" });
-                }}
-                aria-label={s.paused ? "Resume game" : "Pause game"}
-                title={s.paused ? "Resume" : "Pause"}
-              >
-                {s.paused ? (
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                    <path d="M8 5.5v13l11-6.5L8 5.5Z" />
-                  </svg>
-                ) : (
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                    <rect x="6" y="5" width="4.5" height="14" rx="1.2" />
-                    <rect x="13.5" y="5" width="4.5" height="14" rx="1.2" />
-                  </svg>
-                )}
-              </button>
-            )}
-            <button
-              type="button"
-              className="table-icon-btn is-hint"
-              disabled={!mine || hintsLeft <= 0 || Boolean(hintTarget)}
-              onClick={handleHint}
-              aria-label={`Hint (${hintsLeft} left)`}
-              title={`Use one of your ${maxHints} hints this match`}
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.7.5 1 1.2 1 2v.3h6v-.3c0-.8.3-1.5 1-2A7 7 0 0 0 12 2Z" />
-              </svg>
-              <span className="icon-count">{hintsLeft}</span>
-            </button>
-            <button
-              type="button"
-              className={`table-icon-btn ${rotated ? "is-active" : ""}`}
-              onClick={toggleRotate}
-              aria-label={rotated ? "Exit rotated view" : "Rotate table to landscape"}
-              title={rotated ? "Back to portrait" : "Rotate screen"}
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M16.466 7.5C15.643 4.237 13.952 2 12 2 9.239 2 7 6.477 7 12s2.239 10 5 10c.342 0 .677-.069 1-.2" />
-                <path d="m15.194 13.707 3.814 1.86-1.86 3.814" />
-                <path d="M19 15.57c-1.804.885-4.274 1.43-7 1.43-5.523 0-10-2.239-10-5s4.477-5 10-5c4.838 0 8.873 1.718 9.8 4" />
-              </svg>
-            </button>
-            <button
-              type="button"
-              className="table-icon-btn is-leave"
-              onClick={() => { playClickSound(); onLeave(); }}
-              aria-label="Leave match"
-              title="Leave match"
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                <polyline points="16 17 21 12 16 7" />
-                <line x1="21" y1="12" x2="9" y2="12" />
-              </svg>
-            </button>
-          </div>
-        )}
-      </div>
+      {/* Waiting-room Status Banner (hidden during active play) */}
+      {!s.started && (
+        <div className="status-bar" aria-live="polite">
+          <span className="status-text">{notice ?? s.log}</span>
+        </div>
+      )}
 
       {/* Pre-game Control Bar & Collapsible Live Rules */}
       {!s.started && !s.winner && !s.matchmaking && (
@@ -900,7 +873,22 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
         <section className="hand-section">
           <div className="hand-head">
             <span>Your Hand</span>
-            <span className="hand-count">{s.hand.length} {s.hand.length === 1 ? "card" : "cards"}</span>
+            <div className="hand-head-right">
+              <button
+                type="button"
+                className="hand-hint-btn"
+                disabled={!mine || hintsLeft <= 0 || Boolean(hintTarget)}
+                onClick={handleHint}
+                aria-label={`Hint (${hintsLeft} left)`}
+                title={`Use one of your ${maxHints} hints this match`}
+              >
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.7.5 1 1.2 1 2v.3h6v-.3c0-.8.3-1.5 1-2A7 7 0 0 0 12 2Z" />
+                </svg>
+                <span>{hintsLeft}</span>
+              </button>
+              <span className="hand-count">{s.hand.length} {s.hand.length === 1 ? "card" : "cards"}</span>
+            </div>
           </div>
           <div className="hand-tray">
             {s.hand.map((c, i) => (
