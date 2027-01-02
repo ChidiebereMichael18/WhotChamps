@@ -66,6 +66,7 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
   const [reactions, setReactions] = useState<Record<number, Reaction>>({});
   const [reactOpen, setReactOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
+  const [preRulesOpen, setPreRulesOpen] = useState(false);
   const [chatText, setChatText] = useState("");
   const [deckBump, setDeckBump] = useState(false);
   const [tablePunch, setTablePunch] = useState(false);
@@ -608,71 +609,9 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
         </div>
       </div>
 
-      {/* Pre-game Control Bar & Live Rules */}
+      {/* Pre-game Control Bar & Collapsible Live Rules */}
       {!s.started && !s.winner && !s.matchmaking && (
         <div className="pregame-wrap">
-          <div className="rules-box room-rules-box">
-            <div className="rules-header static">
-              <span>Room Rules ({rules.startCards} starting cards)</span>
-            </div>
-            <div className="rules-body">
-              <div className="rules-grid">
-                {RULE_META.map((m) => (
-                  <button
-                    key={m.key}
-                    type="button"
-                    className={`rule-chip ${rules[m.key] ? "on" : "off"}`}
-                    onClick={() => toggleRoomRule(m.key)}
-                    aria-pressed={rules[m.key]}
-                  >
-                    <span className="rule-code">{m.code}</span>
-                    <span className="rule-text">
-                      <strong>{m.label}</strong>
-                      <small>{m.desc}</small>
-                    </span>
-                    <span className="rule-state">{rules[m.key] ? "ON" : "OFF"}</span>
-                  </button>
-                ))}
-              </div>
-              {rules.defend && (
-                <div className="start-cards-row">
-                  <span className="start-cards-label">1v1 Defend style:</span>
-                  <div className="start-cards-btns">
-                    <button
-                      type="button"
-                      className={`count-btn wide-btn ${(rules.defendMode ?? "stack") === "stack" ? "selected" : ""}`}
-                      onClick={() => updateRoomRule({ ...rules, defendMode: "stack" })}
-                    >
-                      Stack (2→4)
-                    </button>
-                    <button
-                      type="button"
-                      className={`count-btn wide-btn ${rules.defendMode === "block" ? "selected" : ""}`}
-                      onClick={() => updateRoomRule({ ...rules, defendMode: "block" })}
-                    >
-                      Block (Cancel)
-                    </button>
-                  </div>
-                </div>
-              )}
-              <div className="start-cards-row">
-                <span className="start-cards-label">Starting hand:</span>
-                <div className="start-cards-btns">
-                  {[4, 5, 6, 7].map((cnt) => (
-                    <button
-                      key={cnt}
-                      type="button"
-                      className={`count-btn ${rules.startCards === cnt ? "selected" : ""}`}
-                      onClick={() => updateRoomRule({ ...rules, startCards: cnt })}
-                    >
-                      {cnt}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-
           <div className="controls-row">
             <button
               type="button"
@@ -706,6 +645,76 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
             <button type="button" className="btn btn-ghost" onClick={() => { playClickSound(); onLeave(); }}>
               Leave room
             </button>
+          </div>
+
+          <div className="rules-box room-rules-box">
+            <button
+              type="button"
+              className="rules-header"
+              onClick={() => { playClickSound(); setPreRulesOpen((v) => !v); }}
+              aria-expanded={preRulesOpen}
+            >
+              <span>Room Rules ({activeRuleLabels.length} active · {rules.startCards} cards)</span>
+              <span className="rules-caret" aria-hidden="true">{preRulesOpen ? "▲" : "▼"}</span>
+            </button>
+            {preRulesOpen && (
+              <div className="rules-body">
+                <div className="rules-grid">
+                  {RULE_META.map((m) => (
+                    <button
+                      key={m.key}
+                      type="button"
+                      className={`rule-chip ${rules[m.key] ? "on" : "off"}`}
+                      onClick={() => toggleRoomRule(m.key)}
+                      aria-pressed={rules[m.key]}
+                    >
+                      <span className="rule-code">{m.code}</span>
+                      <span className="rule-text">
+                        <strong>{m.label}</strong>
+                        <small>{m.desc}</small>
+                      </span>
+                      <span className="rule-state">{rules[m.key] ? "ON" : "OFF"}</span>
+                    </button>
+                  ))}
+                </div>
+                {rules.defend && (
+                  <div className="start-cards-row">
+                    <span className="start-cards-label">1v1 Defend style:</span>
+                    <div className="start-cards-btns">
+                      <button
+                        type="button"
+                        className={`count-btn wide-btn ${(rules.defendMode ?? "stack") === "stack" ? "selected" : ""}`}
+                        onClick={() => updateRoomRule({ ...rules, defendMode: "stack" })}
+                      >
+                        Stack (2→4)
+                      </button>
+                      <button
+                        type="button"
+                        className={`count-btn wide-btn ${rules.defendMode === "block" ? "selected" : ""}`}
+                        onClick={() => updateRoomRule({ ...rules, defendMode: "block" })}
+                      >
+                        Block (Cancel)
+                      </button>
+                    </div>
+                  </div>
+                )}
+                <div className="start-cards-row">
+                  <span className="start-cards-label">Starting hand:</span>
+                  <div className="start-cards-btns">
+                    {[4, 5, 6, 7].map((cnt) => (
+                      <button
+                        key={cnt}
+                        type="button"
+                        className={`count-btn ${rules.startCards === cnt ? "selected" : ""}`}
+                        onClick={() => updateRoomRule({ ...rules, startCards: cnt })}
+                      >
+                        {cnt}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}

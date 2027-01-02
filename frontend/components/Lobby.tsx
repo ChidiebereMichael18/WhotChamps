@@ -38,7 +38,9 @@ export default function Lobby() {
   const [avatar, setAvatar] = useState(PLAYER_AVATARS[0].id);
   const [difficulty, setDifficulty] = useState<Difficulty>("hard");
   const [rules, setRules] = useState<Rules>(DEFAULT_RULES);
-  const [showRules, setShowRules] = useState(false);
+  const [showAvatars, setShowAvatars] = useState(false);
+  const [showCustomize, setShowCustomize] = useState(false);
+  const [showJoin, setShowJoin] = useState(false);
   const [leaders, setLeaders] = useState<Leader[]>([]);
   const [busy, setBusy] = useState(false);
   const [invitedCode, setInvitedCode] = useState<string | null>(null);
@@ -123,6 +125,7 @@ export default function Lobby() {
   function pickAvatar(id: string) {
     playClickSound();
     setAvatar(id);
+    setShowAvatars(false);
     try {
       localStorage.setItem(AVATAR_KEY, id);
     } catch {
@@ -247,205 +250,268 @@ export default function Lobby() {
   }
 
   const activeCount = RULE_META.filter((m) => rules[m.key]).length;
+  const diffLabel = DIFFICULTIES.find((d) => d.id === difficulty)?.label ?? "Hard";
   const dailyReady =
     !user?.lastDailyClaimAt || Date.now() - user.lastDailyClaimAt >= 24 * 60 * 60 * 1000;
 
   return (
     <div className="lobby-grid">
-      <section className="panel">
-        <div className="section-head">
-          <h2>Player Setup</h2>
-          <Avatar avatar={avatar} name={user?.name || name || "Player"} size={48} />
-        </div>
-
-        <label className="field-label" htmlFor="player-name">
-          {user ? "Signed in as" : "Your name (guest)"}
-        </label>
-        <input
-          id="player-name"
-          className="text-input"
-          placeholder="Enter your champion name"
-          maxLength={14}
-          value={user ? user.name : name}
-          disabled={Boolean(user)}
-          onChange={(e) => setName(e.target.value)}
-        />
-
-        <div className="field-label">Pick your avatar</div>
-        <div className="avatar-picker" role="radiogroup" aria-label="Choose avatar">
-          {PLAYER_AVATARS.map((a) => (
-            <button
-              key={a.id}
-              type="button"
-              className={`avatar-option ${avatar === a.id ? "selected" : ""}`}
-              onClick={() => pickAvatar(a.id)}
-              aria-label={a.label}
-              aria-checked={avatar === a.id}
-              role="radio"
-              title={a.label}
-            >
-              <AvatarArtwork id={a.id} size={42} />
-            </button>
-          ))}
-        </div>
-
-        <div className="field-label">AI Difficulty</div>
-        <div className="diff-grid" role="radiogroup" aria-label="AI difficulty">
-          {DIFFICULTIES.map((d) => (
-            <button
-              key={d.id}
-              type="button"
-              className={`diff-btn diff-${d.id} ${difficulty === d.id ? "selected" : ""}`}
-              onClick={() => pickDifficulty(d.id)}
-              aria-checked={difficulty === d.id}
-              role="radio"
-            >
-              <span className="diff-title">{d.label}</span>
-              <span className="diff-desc">{d.desc}</span>
-              <span className="diff-pts">{d.points}</span>
-            </button>
-          ))}
-        </div>
-
-        {/* House Rules Panel */}
-        <div className="rules-box">
-          <button
-            type="button"
-            className="rules-header"
-            onClick={() => { playClickSound(); setShowRules((v) => !v); }}
-            aria-expanded={showRules}
-          >
-            <span>House Rules ({activeCount} active · {rules.startCards} cards)</span>
-            <span className="rules-caret">{showRules ? "▲" : "▼"}</span>
-          </button>
-
-          {showRules && (
-            <div className="rules-body">
-              <div className="rules-grid">
-                {RULE_META.map((m) => (
-                  <button
-                    key={m.key}
-                    type="button"
-                    className={`rule-chip ${rules[m.key] ? "on" : "off"}`}
-                    onClick={() => toggleRule(m.key)}
-                    aria-pressed={rules[m.key]}
-                  >
-                    <span className="rule-code">{m.code}</span>
-                    <span className="rule-text">
-                      <strong>{m.label}</strong>
-                      <small>{m.desc}</small>
-                    </span>
-                    <span className="rule-state">{rules[m.key] ? "ON" : "OFF"}</span>
-                  </button>
-                ))}
-              </div>
-              {rules.defend && (
-                <div className="start-cards-row">
-                  <span className="start-cards-label">1v1 Defend style:</span>
-                  <div className="start-cards-btns">
-                    <button
-                      type="button"
-                      className={`count-btn wide-btn ${(rules.defendMode ?? "stack") === "stack" ? "selected" : ""}`}
-                      onClick={() => { playClickSound(); saveRules({ ...rules, defendMode: "stack" }); }}
-                    >
-                      Stack (2→4)
-                    </button>
-                    <button
-                      type="button"
-                      className={`count-btn wide-btn ${rules.defendMode === "block" ? "selected" : ""}`}
-                      onClick={() => { playClickSound(); saveRules({ ...rules, defendMode: "block" }); }}
-                    >
-                      Block (Cancel)
-                    </button>
-                  </div>
-                </div>
-              )}
-              <div className="start-cards-row">
-                <span className="start-cards-label">Starting hand:</span>
-                <div className="start-cards-btns">
-                  {[4, 5, 6, 7].map((cnt) => (
-                    <button
-                      key={cnt}
-                      type="button"
-                      className={`count-btn ${rules.startCards === cnt ? "selected" : ""}`}
-                      onClick={() => setStartCards(cnt)}
-                    >
-                      {cnt}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Whot Coins Stake Selector (for Create room) */}
-        <div className="stake-box">
-          <div className="stake-head">
-            <span className="field-label" style={{ margin: 0 }}>Room Stake (Whot Coins)</span>
-            {user ? (
-              <span className="coin-pill">🪙 {user.coins.toLocaleString()}</span>
-            ) : (
-              <small className="stake-hint">Sign in to stake</small>
-            )}
-          </div>
-          <div className="stake-opts" role="radiogroup" aria-label="Room coin stake">
-            {STAKE_OPTIONS.map((amt) => (
-              <button
-                key={amt}
-                type="button"
-                className={`stake-btn ${stake === amt ? "selected" : ""}`}
-                disabled={amt > 0 && (!user || user.coins < amt)}
-                onClick={() => { playClickSound(); setStake(amt); }}
-              >
-                {amt === 0 ? "Free" : `🪙 ${amt}`}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="actions-grid">
-          <button type="button" className="btn btn-primary" disabled={busy} onClick={() => enter("ai")}>
-            Play AI ({difficulty})
-          </button>
-          <button type="button" className="btn btn-accent" disabled={busy} onClick={() => enter("quick")}>
-            Random online
-          </button>
-          <button type="button" className="btn" disabled={busy} onClick={() => enter("create")}>
-            {stake > 0 ? `Stake 🪙 ${stake}` : "Create room"}
-          </button>
-        </div>
-
+      <section className="panel lobby-main-panel">
+        {/* Friend Challenge Banner — front and center when arriving via invite link */}
         {invitedCode && (
-          <div className="invite-banner">
-            <span>⚔️ Challenge from a friend! Room <strong>{invitedCode}</strong></span>
+          <div className="invite-banner invite-top">
+            <div className="invite-copy">
+              <strong>⚔️ Friend challenge!</strong>
+              <small>Room {invitedCode} is waiting for you</small>
+            </div>
             <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => enter("join")}>
-              Accept
+              Join now
             </button>
           </div>
         )}
 
-        <div className="join-row">
-          <input
-            className="text-input code-input"
-            placeholder="Room code"
-            maxLength={6}
-            value={code}
-            onChange={(e) => { setCode(e.target.value.toUpperCase()); if (joinError) setJoinError(null); }}
-          />
+        <div className="section-head lobby-head">
+          <h2>Ready to play?</h2>
+          {user && (
+            <span className="coin-pill">🪙 {user.coins.toLocaleString()}</span>
+          )}
+        </div>
+
+        {/* Name + Tappable Avatar in one compact row */}
+        <div className="player-row">
           <button
             type="button"
-            className={`btn ${invitedCode ? "btn-gold" : ""}`}
-            disabled={busy || !code.trim()}
-            onClick={() => enter("join")}
+            className={`avatar-trigger ${showAvatars ? "open" : ""}`}
+            onClick={() => { playClickSound(); setShowAvatars((v) => !v); }}
+            aria-label="Change avatar"
+            aria-expanded={showAvatars}
+            title="Tap to change avatar"
           >
-            Join room
+            <Avatar avatar={avatar} name={user?.name || name || "Player"} size={48} />
+            <span className="avatar-edit-dot" aria-hidden="true">✎</span>
+          </button>
+          <div className="player-name-field">
+            <label className="field-label compact-label" htmlFor="player-name">
+              {user ? "Signed in as" : "Your name (optional)"}
+            </label>
+            <input
+              id="player-name"
+              className="text-input"
+              placeholder="Enter nickname or leave blank"
+              maxLength={14}
+              value={user ? user.name : name}
+              disabled={Boolean(user)}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </div>
+        </div>
+
+        {showAvatars && (
+          <div className="avatar-picker inline-avatars" role="radiogroup" aria-label="Choose avatar">
+            {PLAYER_AVATARS.map((a) => (
+              <button
+                key={a.id}
+                type="button"
+                className={`avatar-option ${avatar === a.id ? "selected" : ""}`}
+                onClick={() => pickAvatar(a.id)}
+                aria-label={a.label}
+                aria-checked={avatar === a.id}
+                role="radio"
+                title={a.label}
+              >
+                <AvatarArtwork id={a.id} size={42} />
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Clear #1 CTA + 2 secondary actions — all above the fold on mobile */}
+        <div className="primary-cta-stack">
+          <button
+            type="button"
+            className="btn btn-primary btn-play-now"
+            disabled={busy}
+            onClick={() => enter("ai")}
+          >
+            ▶ Play Now <span className="cta-sub">vs {diffLabel} AI</span>
+          </button>
+          <div className="secondary-cta-row">
+            <button
+              type="button"
+              className="btn btn-accent"
+              disabled={busy}
+              onClick={() => enter("quick")}
+            >
+              🌍 Play Online
+            </button>
+            <button
+              type="button"
+              className="btn"
+              disabled={busy}
+              onClick={() => enter("create")}
+            >
+              {stake > 0 ? `🪙 Stake ${stake}` : "👥 Create Room"}
+            </button>
+          </div>
+        </div>
+
+        {/* Compact optional toggles — collapsed by default so newcomers aren't overwhelmed */}
+        <div className="lobby-toggles-row">
+          <button
+            type="button"
+            className={`lobby-toggle-btn ${showCustomize ? "open" : ""}`}
+            onClick={() => {
+              playClickSound();
+              setShowCustomize((v) => !v);
+              setShowJoin(false);
+            }}
+            aria-expanded={showCustomize}
+          >
+            <span>⚙️ Customize</span>
+            <small>{diffLabel} · {activeCount} rules{stake > 0 ? ` · 🪙${stake}` : ""}</small>
+          </button>
+          <button
+            type="button"
+            className={`lobby-toggle-btn ${showJoin ? "open" : ""}`}
+            onClick={() => {
+              playClickSound();
+              setShowJoin((v) => !v);
+              setShowCustomize(false);
+            }}
+            aria-expanded={showJoin}
+          >
+            <span>🔑 Join Code</span>
+            <small>{code ? code : "Friend room"}</small>
           </button>
         </div>
-        {joinError && (
-          <p className="auth-error" role="alert">
-            {joinError}
-          </p>
+
+        {showJoin && (
+          <div className="lobby-drawer">
+            <div className="join-row" style={{ marginTop: 0 }}>
+              <input
+                className="text-input code-input"
+                placeholder="Room code"
+                maxLength={6}
+                value={code}
+                onChange={(e) => { setCode(e.target.value.toUpperCase()); if (joinError) setJoinError(null); }}
+              />
+              <button
+                type="button"
+                className={`btn ${invitedCode ? "btn-gold" : "btn-primary"}`}
+                disabled={busy || !code.trim()}
+                onClick={() => enter("join")}
+              >
+                Join
+              </button>
+            </div>
+            {joinError && (
+              <p className="auth-error" role="alert">
+                {joinError}
+              </p>
+            )}
+          </div>
+        )}
+
+        {showCustomize && (
+          <div className="lobby-drawer">
+            <div className="field-label" style={{ marginTop: 0 }}>AI Difficulty</div>
+            <div className="diff-grid compact-diff-grid" role="radiogroup" aria-label="AI difficulty">
+              {DIFFICULTIES.map((d) => (
+                <button
+                  key={d.id}
+                  type="button"
+                  className={`diff-btn diff-${d.id} ${difficulty === d.id ? "selected" : ""}`}
+                  onClick={() => pickDifficulty(d.id)}
+                  aria-checked={difficulty === d.id}
+                  role="radio"
+                >
+                  <span className="diff-title">{d.label}</span>
+                  <span className="diff-pts">{d.points}</span>
+                </button>
+              ))}
+            </div>
+
+            <div className="field-label">House Rules ({activeCount} active · {rules.startCards} cards)</div>
+            <div className="rules-grid">
+              {RULE_META.map((m) => (
+                <button
+                  key={m.key}
+                  type="button"
+                  className={`rule-chip ${rules[m.key] ? "on" : "off"}`}
+                  onClick={() => toggleRule(m.key)}
+                  aria-pressed={rules[m.key]}
+                >
+                  <span className="rule-code">{m.code}</span>
+                  <span className="rule-text">
+                    <strong>{m.label}</strong>
+                    <small>{m.desc}</small>
+                  </span>
+                  <span className="rule-state">{rules[m.key] ? "ON" : "OFF"}</span>
+                </button>
+              ))}
+            </div>
+            {rules.defend && (
+              <div className="start-cards-row">
+                <span className="start-cards-label">1v1 Defend style:</span>
+                <div className="start-cards-btns">
+                  <button
+                    type="button"
+                    className={`count-btn wide-btn ${(rules.defendMode ?? "stack") === "stack" ? "selected" : ""}`}
+                    onClick={() => { playClickSound(); saveRules({ ...rules, defendMode: "stack" }); }}
+                  >
+                    Stack (2→4)
+                  </button>
+                  <button
+                    type="button"
+                    className={`count-btn wide-btn ${rules.defendMode === "block" ? "selected" : ""}`}
+                    onClick={() => { playClickSound(); saveRules({ ...rules, defendMode: "block" }); }}
+                  >
+                    Block (Cancel)
+                  </button>
+                </div>
+              </div>
+            )}
+            <div className="start-cards-row">
+              <span className="start-cards-label">Starting hand:</span>
+              <div className="start-cards-btns">
+                {[4, 5, 6, 7].map((cnt) => (
+                  <button
+                    key={cnt}
+                    type="button"
+                    className={`count-btn ${rules.startCards === cnt ? "selected" : ""}`}
+                    onClick={() => setStartCards(cnt)}
+                  >
+                    {cnt}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="field-label">Room Stake (Create Room only)</div>
+            {user ? (
+              <div className="stake-opts" role="radiogroup" aria-label="Room coin stake">
+                {STAKE_OPTIONS.map((amt) => (
+                  <button
+                    key={amt}
+                    type="button"
+                    className={`stake-btn ${stake === amt ? "selected" : ""}`}
+                    disabled={amt > 0 && user.coins < amt}
+                    onClick={() => { playClickSound(); setStake(amt); }}
+                  >
+                    {amt === 0 ? "Free" : `🪙 ${amt}`}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="stake-signin-link"
+                onClick={() => openAuth("register")}
+              >
+                Sign in free to get 🪙 5,000 and stake in private rooms →
+              </button>
+            )}
+          </div>
         )}
       </section>
 
