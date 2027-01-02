@@ -58,6 +58,7 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
   const [timeLeftMs, setTimeLeftMs] = useState<number | null>(null);
   const [matchLeftSec, setMatchLeftSec] = useState<number | null>(null);
   const [reactions, setReactions] = useState<Record<number, Reaction>>({});
+  const [reactOpen, setReactOpen] = useState(false);
   const [chatText, setChatText] = useState("");
   const [deckBump, setDeckBump] = useState(false);
   const [tablePunch, setTablePunch] = useState(false);
@@ -711,40 +712,59 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
         </div>
       )}
 
-      {/* Silent Quick Reactions & Chat */}
-      <section className="react-bar" aria-label="Reactions and quick chat">
-        <div className="react-chips">
-          {QUICK_REACTIONS.map((label) => (
-            <button
-              key={label}
-              type="button"
-              className="react-chip"
-              onClick={() => sendReaction(label)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        <form
-          className="react-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            sendReaction(chatText);
-            setChatText("");
-          }}
+      {/* Silent Quick Reactions & Chat Dropdown */}
+      <section className="react-dropdown" aria-label="Reactions and quick chat">
+        <button
+          type="button"
+          className="react-toggle"
+          onClick={() => { playClickSound(); setReactOpen((v) => !v); }}
+          aria-expanded={reactOpen}
+          aria-controls="react-panel"
         >
-          <input
-            className="react-input"
-            placeholder="Say something..."
-            maxLength={48}
-            value={chatText}
-            onChange={(e) => setChatText(e.target.value)}
-            aria-label="Send quick chat message"
-          />
-          <button type="submit" className="btn btn-primary btn-sm" disabled={!chatText.trim()}>
-            Send
-          </button>
-        </form>
+          <span>💬 Reactions &amp; Chat</span>
+          <span className="rules-caret" aria-hidden="true">{reactOpen ? "▲" : "▼"}</span>
+        </button>
+        {reactOpen && (
+          <div id="react-panel" className="react-bar">
+            <div className="react-chips">
+              {QUICK_REACTIONS.map((label) => (
+                <button
+                  key={label}
+                  type="button"
+                  className="react-chip"
+                  onClick={() => {
+                    sendReaction(label);
+                    setReactOpen(false);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <form
+              className="react-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!chatText.trim()) return;
+                sendReaction(chatText);
+                setChatText("");
+                setReactOpen(false);
+              }}
+            >
+              <input
+                className="react-input"
+                placeholder="Say something..."
+                maxLength={48}
+                value={chatText}
+                onChange={(e) => setChatText(e.target.value)}
+                aria-label="Send quick chat message"
+              />
+              <button type="submit" className="btn btn-primary btn-sm" disabled={!chatText.trim()}>
+                Send
+              </button>
+            </form>
+          </div>
+        )}
       </section>
 
       {/* Player Hand */}
