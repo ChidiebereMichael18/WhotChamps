@@ -65,7 +65,6 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
   const [matchLeftSec, setMatchLeftSec] = useState<number | null>(null);
   const [reactions, setReactions] = useState<Record<number, Reaction>>({});
   const [reactOpen, setReactOpen] = useState(false);
-  const [rulesOpen, setRulesOpen] = useState(false);
   const [preRulesOpen, setPreRulesOpen] = useState(false);
   const [chatText, setChatText] = useState("");
   const [deckBump, setDeckBump] = useState(false);
@@ -73,6 +72,7 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
   const [menuOpen, setMenuOpen] = useState(false);
   const [gmToast, setGmToast] = useState<string | null>(null);
   const matchMenuRef = useRef<HTMLDivElement | null>(null);
+  const reactMenuRef = useRef<HTMLDivElement | null>(null);
   const gmTimer = useRef<number | null>(null);
   const noticeTimer = useRef<number | null>(null);
   const reactionTimers = useRef<Map<number, number>>(new Map());
@@ -83,6 +83,7 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
   const rules: Rules = s.rules ?? DEFAULT_RULES;
   const maxHints = getMaxHints(s.players);
   const activeRuleLabels = RULE_META.filter((m) => rules[m.key]);
+  const isMultiplayer = s.players.some((p, i) => i !== s.me && !p.bot);
   const meName = s.players[s.me]?.name;
   const iWon = Boolean(s.winner && meName && s.winner === meName);
   const winnerPlayer = s.winner ? s.players.find((p) => p.name === s.winner) : undefined;
@@ -107,7 +108,6 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
     if (!prev.started && s.started) {
       setHintsLeft(getMaxHints(s.players));
       setHintTarget(null);
-      setRulesOpen(false);
       setReactOpen(false);
       setNotice(null);
       playShuffleSound();
@@ -183,17 +183,21 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
     reactionTimers.current.forEach((tid) => window.clearTimeout(tid));
   }, []);
 
-  // Close match hamburger menu when clicking outside
+  // Close match & reactions popovers when clicking outside
   useEffect(() => {
-    if (!menuOpen) return;
+    if (!menuOpen && !reactOpen) return;
     const onDown = (e: PointerEvent) => {
-      if (matchMenuRef.current && !matchMenuRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (menuOpen && matchMenuRef.current && !matchMenuRef.current.contains(target)) {
         setMenuOpen(false);
+      }
+      if (reactOpen && reactMenuRef.current && !reactMenuRef.current.contains(target)) {
+        setReactOpen(false);
       }
     };
     window.addEventListener("pointerdown", onDown);
     return () => window.removeEventListener("pointerdown", onDown);
-  }, [menuOpen]);
+  }, [menuOpen, reactOpen]);
 
   // Silent live reactions & quick chat (no sound played)
   useEffect(() => {
@@ -441,57 +445,125 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
           })}
         </div>
 
-        {s.started && (
-          <div className="match-menu-wrap" ref={matchMenuRef}>
-            <button
-              type="button"
-              className={`match-menu-btn ${menuOpen ? "open" : ""}`}
-              onClick={() => { playClickSound(); setMenuOpen((v) => !v); }}
-              aria-label="Match menu"
-              aria-expanded={menuOpen}
-              aria-haspopup="menu"
-              title="Match menu"
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
-                <line x1="4" y1="6.5" x2="20" y2="6.5" />
-                <line x1="4" y1="12" x2="20" y2="12" />
-                <line x1="4" y1="17.5" x2="20" y2="17.5" />
-              </svg>
-            </button>
-            {menuOpen && (
-              <div className="match-menu-popover" role="menu">
-                {s.canPause && (
+        <div className="seat-actions">
+          {isMultiplayer && (
+            <div className="match-menu-wrap" ref={reactMenuRef}>
+              <button
+                type="button"
+                className={`match-menu-btn ${reactOpen ? "open" : ""}`}
+                onClick={() => {
+                  playClickSound();
+                  setReactOpen((v) => !v);
+                  setMenuOpen(false);
+                }}
+                aria-label="Reactions and quick chat"
+                aria-expanded={reactOpen}
+                title="Reactions"
+              >
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z" />
+                </svg>
+              </button>
+              {reactOpen && (
+                <div className="match-menu-popover react-popover" role="dialog" aria-label="Quick reactions">
+                  <div className="react-chips">
+                    {QUICK_REACTIONS.map((label) => (
+                      <button
+                        key={label}
+                        type="button"
+                        className="react-chip"
+                        onClick={() => {
+                          sendReaction(label);
+                          setReactOpen(false);
+                        }}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <form
+                    className="react-form"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (!chatText.trim()) return;
+                      sendReaction(chatText);
+                      setChatText("");
+                      setReactOpen(false);
+                    }}
+                  >
+                    <input
+                      className="react-input"
+                      placeholder="Say something..."
+                      maxLength={48}
+                      value={chatText}
+                      onChange={(e) => setChatText(e.target.value)}
+                      aria-label="Send quick chat message"
+                    />
+                    <button type="submit" className="btn btn-primary btn-sm" disabled={!chatText.trim()}>
+                      Send
+                    </button>
+                  </form>
+                </div>
+              )}
+            </div>
+          )}
+
+          {s.started && (
+            <div className="match-menu-wrap" ref={matchMenuRef}>
+              <button
+                type="button"
+                className={`match-menu-btn ${menuOpen ? "open" : ""}`}
+                onClick={() => {
+                  playClickSound();
+                  setMenuOpen((v) => !v);
+                  setReactOpen(false);
+                }}
+                aria-label="Match menu"
+                aria-expanded={menuOpen}
+                aria-haspopup="menu"
+                title="Match menu"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
+                  <line x1="4" y1="6.5" x2="20" y2="6.5" />
+                  <line x1="4" y1="12" x2="20" y2="12" />
+                  <line x1="4" y1="17.5" x2="20" y2="17.5" />
+                </svg>
+              </button>
+              {menuOpen && (
+                <div className="match-menu-popover" role="menu">
+                  {s.canPause && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="match-menu-item"
+                      onClick={() => {
+                        playClickSound();
+                        setMenuOpen(false);
+                        act({ act: s.paused ? "resume" : "pause" });
+                      }}
+                    >
+                      <span>{s.paused ? "▶" : "⏸"}</span>
+                      <span>{s.paused ? "Resume" : "Pause"}</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     role="menuitem"
-                    className="match-menu-item"
+                    className="match-menu-item is-danger"
                     onClick={() => {
                       playClickSound();
                       setMenuOpen(false);
-                      act({ act: s.paused ? "resume" : "pause" });
+                      onLeave();
                     }}
                   >
-                    <span>{s.paused ? "▶" : "⏸"}</span>
-                    <span>{s.paused ? "Resume" : "Pause"}</span>
+                    <span>🚪</span>
+                    <span>Leave match</span>
                   </button>
-                )}
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="match-menu-item is-danger"
-                  onClick={() => {
-                    playClickSound();
-                    setMenuOpen(false);
-                    onLeave();
-                  }}
-                >
-                  <span>🚪</span>
-                  <span>Leave match</span>
-                </button>
-              </div>
-            )}
-          </div>
-        )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Big Turn Callout outside the box + slim timer line */}
@@ -555,7 +627,7 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
                 {hintTarget?.kind === "market" && !(s.pick > 0 && mine) && (
                   <span className="card-hint-pill stack-hint-pill">HINT</span>
                 )}
-                <div className="stack-visual" style={{ height: 132, width: 92 }}>
+                <div className="stack-visual" style={{ height: 146, width: 102 }}>
                   {stackLayers === 0 ? (
                     <div className="empty-deck">
                       <span>{s.pileCount > 1 ? "↻" : "∅"}</span>
@@ -774,99 +846,6 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
           </div>
         </div>
       )}
-
-      {/* Compact Rules & Reactions Toolbar (saves vertical space on mobile) */}
-      <section className="table-tools" aria-label="Table rules and reactions">
-        <div className="table-tools-row">
-          {s.started && (
-            <button
-              type="button"
-              className={`tool-toggle ${rulesOpen ? "open" : ""}`}
-              onClick={() => {
-                playClickSound();
-                setRulesOpen((v) => !v);
-                setReactOpen(false);
-              }}
-              aria-expanded={rulesOpen}
-              aria-controls="rules-panel"
-            >
-              <span>📜 Rules ({activeRuleLabels.length})</span>
-              <span className="rules-caret" aria-hidden="true">{rulesOpen ? "▲" : "▼"}</span>
-            </button>
-          )}
-          <button
-            type="button"
-            className={`tool-toggle ${reactOpen ? "open" : ""}`}
-            onClick={() => {
-              playClickSound();
-              setReactOpen((v) => !v);
-              setRulesOpen(false);
-            }}
-            aria-expanded={reactOpen}
-            aria-controls="react-panel"
-          >
-            <span>💬 Reactions</span>
-            <span className="rules-caret" aria-hidden="true">{reactOpen ? "▲" : "▼"}</span>
-          </button>
-        </div>
-
-        {s.started && rulesOpen && (
-          <div id="rules-panel" className="active-rules-strip compact-rules-panel" aria-label="Active house rules">
-            {activeRuleLabels.length > 0 ? (
-              activeRuleLabels.map((m) => (
-                <span key={m.key} className="strip-chip">
-                  {m.label}
-                  {m.key === "defend" && ` (${rules.defendMode === "block" ? "Block" : "Stack"})`}
-                </span>
-              ))
-            ) : (
-              <span className="strip-chip muted">Classic (no specials)</span>
-            )}
-          </div>
-        )}
-
-        {reactOpen && (
-          <div id="react-panel" className="react-bar">
-            <div className="react-chips">
-              {QUICK_REACTIONS.map((label) => (
-                <button
-                  key={label}
-                  type="button"
-                  className="react-chip"
-                  onClick={() => {
-                    sendReaction(label);
-                    setReactOpen(false);
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <form
-              className="react-form"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!chatText.trim()) return;
-                sendReaction(chatText);
-                setChatText("");
-                setReactOpen(false);
-              }}
-            >
-              <input
-                className="react-input"
-                placeholder="Say something..."
-                maxLength={48}
-                value={chatText}
-                onChange={(e) => setChatText(e.target.value)}
-                aria-label="Send quick chat message"
-              />
-              <button type="submit" className="btn btn-primary btn-sm" disabled={!chatText.trim()}>
-                Send
-              </button>
-            </form>
-          </div>
-        )}
-      </section>
 
       {/* Player Hand */}
       {s.hand.length > 0 && (

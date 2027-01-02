@@ -325,15 +325,20 @@ export default function Home() {
             type="button"
             className="sound-toggle"
             onClick={() => { playClickSound(); setHelpOpen(true); }}
-            aria-label="How to play"
-            title="How to play"
+            aria-label="Game rules"
+            title="Rules"
           >
-            <strong style={{ fontSize: 18 }}>?</strong>
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
+              <polyline points="14 2 14 8 20 8" />
+              <line x1="8" y1="13" x2="16" y2="13" />
+              <line x1="8" y1="17" x2="13" y2="17" />
+            </svg>
           </button>
         </div>
       </header>
 
-      {helpOpen && <HowToPlay onClose={() => setHelpOpen(false)} />}
+      {helpOpen && <HowToPlay rules={state?.rules} onClose={() => setHelpOpen(false)} />}
 
       {state ? <Table state={state} onLeave={handleLeave} /> : (
         <>
