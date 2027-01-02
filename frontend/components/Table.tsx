@@ -70,6 +70,7 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
   const [chatText, setChatText] = useState("");
   const [deckBump, setDeckBump] = useState(false);
   const [tablePunch, setTablePunch] = useState(false);
+  const [rotated, setRotated] = useState(false);
   const [gmToast, setGmToast] = useState<string | null>(null);
   const gmTimer = useRef<number | null>(null);
   const noticeTimer = useRef<number | null>(null);
@@ -379,8 +380,37 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
   const timerPct = timeLeftMs !== null ? Math.max(0, Math.min(100, (timeLeftMs / totalMs) * 100)) : 0;
   const timerUrgent = secondsLeft !== null && secondsLeft <= 5;
 
+  async function toggleRotate() {
+    playClickSound();
+    const orientation = (typeof screen !== "undefined" ? screen.orientation : undefined) as
+      | (ScreenOrientation & { lock?: (o: string) => Promise<void>; unlock?: () => void })
+      | undefined;
+
+    if (rotated) {
+      setRotated(false);
+      try { orientation?.unlock?.(); } catch { /* ignore */ }
+      try { if (document.fullscreenElement) await document.exitFullscreen?.(); } catch { /* ignore */ }
+      return;
+    }
+
+    // Try native fullscreen + landscape lock first (Android Chrome); fall back to CSS rotation (iOS Safari)
+    try {
+      if (orientation?.lock) {
+        if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+          await document.documentElement.requestFullscreen();
+        }
+        await orientation.lock("landscape");
+        setRotated(false);
+        return;
+      }
+    } catch {
+      // Fallback to CSS rotation below
+    }
+    setRotated(true);
+  }
+
   return (
-    <div className="game-wrap">
+    <div className={`game-wrap ${rotated ? "is-rotated" : ""}`}>
       <Confetti key={confettiKey} active={iWon} />
 
       {/* Player Seats Bar */}
@@ -631,6 +661,19 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
                 <path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.7.5 1 1.2 1 2v.3h6v-.3c0-.8.3-1.5 1-2A7 7 0 0 0 12 2Z" />
               </svg>
               <span className="icon-count">{hintsLeft}</span>
+            </button>
+            <button
+              type="button"
+              className={`table-icon-btn ${rotated ? "is-active" : ""}`}
+              onClick={toggleRotate}
+              aria-label={rotated ? "Exit rotated view" : "Rotate table to landscape"}
+              title={rotated ? "Back to portrait" : "Rotate screen"}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M16.466 7.5C15.643 4.237 13.952 2 12 2 9.239 2 7 6.477 7 12s2.239 10 5 10c.342 0 .677-.069 1-.2" />
+                <path d="m15.194 13.707 3.814 1.86-1.86 3.814" />
+                <path d="M19 15.57c-1.804.885-4.274 1.43-7 1.43-5.523 0-10-2.239-10-5s4.477-5 10-5c4.838 0 8.873 1.718 9.8 4" />
+              </svg>
             </button>
             <button
               type="button"
