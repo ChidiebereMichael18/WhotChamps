@@ -39,7 +39,13 @@ function getStackLayers(count: number): number {
   return 4;
 }
 
-const MAX_HINTS = 2;
+function getMaxHints(players: State["players"]): number {
+  const diffs = players.filter((p) => p.bot && p.difficulty).map((p) => p.difficulty);
+  if (diffs.includes("impossible")) return 5;
+  if (diffs.includes("hard")) return 3;
+  return 2;
+}
+
 const QUICK_REACTIONS = ["E don cast!", "No mercy!", "Go market!", "Oya play!", "Last card oh!", "😂", "🔥", "👑"];
 
 type HintTarget = { kind: "card"; index: number } | { kind: "market" } | null;
@@ -51,7 +57,7 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
   const [copied, setCopied] = useState(false);
   const [shareState, setShareState] = useState<"idle" | "copied" | "shared">("idle");
   const [confettiKey, setConfettiKey] = useState(0);
-  const [hintsLeft, setHintsLeft] = useState(MAX_HINTS);
+  const [hintsLeft, setHintsLeft] = useState(() => getMaxHints(s.players));
   const [hintTarget, setHintTarget] = useState<HintTarget>(null);
   const [shakeIdx, setShakeIdx] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -59,6 +65,7 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
   const [matchLeftSec, setMatchLeftSec] = useState<number | null>(null);
   const [reactions, setReactions] = useState<Record<number, Reaction>>({});
   const [reactOpen, setReactOpen] = useState(false);
+  const [rulesOpen, setRulesOpen] = useState(false);
   const [chatText, setChatText] = useState("");
   const [deckBump, setDeckBump] = useState(false);
   const [tablePunch, setTablePunch] = useState(false);
@@ -71,6 +78,8 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
 
   const mine = s.started && !s.paused && s.turn === s.me;
   const rules: Rules = s.rules ?? DEFAULT_RULES;
+  const maxHints = getMaxHints(s.players);
+  const activeRuleLabels = RULE_META.filter((m) => rules[m.key]);
   const meName = s.players[s.me]?.name;
   const iWon = Boolean(s.winner && meName && s.winner === meName);
   const winnerPlayer = s.winner ? s.players.find((p) => p.name === s.winner) : undefined;
@@ -93,8 +102,10 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
     if (!prev) return;
 
     if (!prev.started && s.started) {
-      setHintsLeft(MAX_HINTS);
+      setHintsLeft(getMaxHints(s.players));
       setHintTarget(null);
+      setRulesOpen(false);
+      setReactOpen(false);
       setNotice(null);
       playShuffleSound();
       speakCallout("Game don start!", { interrupt: true });
@@ -585,7 +596,7 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
                 className="btn btn-gold btn-sm hint-btn"
                 disabled={!mine || hintsLeft <= 0 || Boolean(hintTarget)}
                 onClick={handleHint}
-                title="Use one of your 2 hints this match"
+                title={`Use one of your ${maxHints} hints this match`}
               >
                 💡 Hint ({hintsLeft})
               </button>
@@ -596,19 +607,6 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
           )}
         </div>
       </div>
-
-      {/* Active Rules Summary Strip */}
-      {s.started && (
-        <div className="active-rules-strip" aria-label="Active house rules">
-          <span className="strip-label">Rules:</span>
-          {RULE_META.filter((m) => rules[m.key]).map((m) => (
-            <span key={m.key} className="strip-chip">{m.label}</span>
-          ))}
-          {RULE_META.every((m) => !rules[m.key]) && (
-            <span className="strip-chip muted">Classic (no specials)</span>
-          )}
-        </div>
-      )}
 
       {/* Pre-game Control Bar & Live Rules */}
       {!s.started && !s.winner && !s.matchmaking && (
@@ -712,18 +710,56 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
         </div>
       )}
 
-      {/* Silent Quick Reactions & Chat Dropdown */}
-      <section className="react-dropdown" aria-label="Reactions and quick chat">
-        <button
-          type="button"
-          className="react-toggle"
-          onClick={() => { playClickSound(); setReactOpen((v) => !v); }}
-          aria-expanded={reactOpen}
-          aria-controls="react-panel"
-        >
-          <span>💬 Reactions &amp; Chat</span>
-          <span className="rules-caret" aria-hidden="true">{reactOpen ? "▲" : "▼"}</span>
-        </button>
+      {/* Compact Rules & Reactions Toolbar (saves vertical space on mobile) */}
+      <section className="table-tools" aria-label="Table rules and reactions">
+        <div className="table-tools-row">
+          {s.started && (
+            <button
+              type="button"
+              className={`tool-toggle ${rulesOpen ? "open" : ""}`}
+              onClick={() => {
+                playClickSound();
+                setRulesOpen((v) => !v);
+                setReactOpen(false);
+              }}
+              aria-expanded={rulesOpen}
+              aria-controls="rules-panel"
+            >
+              <span>📜 Rules ({activeRuleLabels.length})</span>
+              <span className="rules-caret" aria-hidden="true">{rulesOpen ? "▲" : "▼"}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            className={`tool-toggle ${reactOpen ? "open" : ""}`}
+            onClick={() => {
+              playClickSound();
+              setReactOpen((v) => !v);
+              setRulesOpen(false);
+            }}
+            aria-expanded={reactOpen}
+            aria-controls="react-panel"
+          >
+            <span>💬 Reactions</span>
+            <span className="rules-caret" aria-hidden="true">{reactOpen ? "▲" : "▼"}</span>
+          </button>
+        </div>
+
+        {s.started && rulesOpen && (
+          <div id="rules-panel" className="active-rules-strip compact-rules-panel" aria-label="Active house rules">
+            {activeRuleLabels.length > 0 ? (
+              activeRuleLabels.map((m) => (
+                <span key={m.key} className="strip-chip">
+                  {m.label}
+                  {m.key === "defend" && ` (${rules.defendMode === "block" ? "Block" : "Stack"})`}
+                </span>
+              ))
+            ) : (
+              <span className="strip-chip muted">Classic (no specials)</span>
+            )}
+          </div>
+        )}
+
         {reactOpen && (
           <div id="react-panel" className="react-bar">
             <div className="react-chips">

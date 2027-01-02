@@ -26,9 +26,9 @@ import {
 } from "../game/engine";
 
 const AI_NAMES: Record<Difficulty, readonly string[]> = {
-  easy: ["Chidi AI", "Tunde AI", "Sade AI", "Kemi AI", "Bola AI"],
-  hard: ["Emeka AI", "Ngozi AI", "Femi AI", "Zainab AI", "Dapo AI"],
-  impossible: ["Oga Boss AI", "Chief Whot AI", "Madam Ace AI", "King Naija AI", "Grandmaster AI"],
+  easy: ["Sade AI", "Kemi AI", "Bola AI", "Tolu AI", "Ada AI"],
+  hard: ["Femi AI", "Dapo AI", "Tomi AI", "Zuri AI", "Kola AI"],
+  impossible: ["Oga AI", "Ace AI", "Rex AI", "Max AI", "King AI"],
 };
 
 function pickBotName(r: Room, difficulty: Difficulty): string {
@@ -37,8 +37,8 @@ function pickBotName(r: Room, difficulty: Difficulty): string {
   const available = pool.filter((name) => !taken.has(name.toLowerCase()));
   if (available.length) return available[randomInt(available.length)];
   let n = 1;
-  while (taken.has(`challenger ${n} ai`)) n++;
-  return `Challenger ${n} AI`;
+  while (taken.has(`p${n} ai`)) n++;
+  return `P${n} AI`;
 }
 
 const VALID_ENTER_ACTS = new Set(["quick", "ai", "create", "join"]);

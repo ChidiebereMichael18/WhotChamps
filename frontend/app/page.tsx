@@ -113,6 +113,14 @@ export default function Home() {
     };
   }, []);
 
+  // Hide the floating "Built by MIKE" badge while in a room or active match
+  useEffect(() => {
+    document.body.classList.toggle("in-game", Boolean(state));
+    return () => {
+      document.body.classList.remove("in-game");
+    };
+  }, [state]);
+
   // Close music popover when clicking outside
   useEffect(() => {
     if (!musicMenuOpen) return;
