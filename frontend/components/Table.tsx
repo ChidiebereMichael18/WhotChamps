@@ -423,6 +423,11 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
             {gmToast}
           </div>
         )}
+        {(s.stake || 0) > 0 && (
+          <div className="pot-badge">
+            🪙 {s.started && (s.pot || 0) > 0 ? `POT: ${s.pot?.toLocaleString()}` : `STAKE: ${s.stake?.toLocaleString()} each`}
+          </div>
+        )}
         {s.top ? (
           <div className="table-center">
             {/* Market Draw Stack */}
@@ -657,7 +662,7 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
             >
               Start game
             </button>
-            {s.players.length < 4 && (
+            {s.players.length < 4 && !(s.stake && s.stake > 0) && (
               <div className="add-bot-group">
                 <select
                   className="diff-select"
@@ -813,6 +818,9 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
               <Avatar avatar={winnerPlayer?.avatar} name={s.winner} size={76} className="winner-avatar" />
               <div className="winner-eyebrow">CHECK UP! YOU WON!</div>
               <h2 className="winner-title">{s.winner} takes the crown!</h2>
+              {s.lastPayout && s.lastPayout > 0 ? (
+                <div className="points-burst pot-burst">🪙 +{s.lastPayout.toLocaleString()} Whot Coins won!</div>
+              ) : null}
               {s.lastPoints !== null && s.lastPoints > 0 && (
                 <div className="points-burst">+{s.lastPoints} {s.lastPoints === 1 ? "point" : "points"} on leaderboard</div>
               )}
@@ -861,6 +869,9 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
               <Avatar avatar={winnerPlayer?.avatar} name={s.winner} size={72} className="winner-avatar" />
               <div className="loss-eyebrow">YOU LOST</div>
               <h2 className="winner-title">{s.winner} checked up first</h2>
+              {(s.stake || 0) > 0 && (
+                <p className="loss-stake">−🪙 {s.stake?.toLocaleString()} Whot Coins stake</p>
+              )}
               <p className="loss-sub">Tough round — shake it off and run it back!</p>
               <div className="winner-actions">
                 <button

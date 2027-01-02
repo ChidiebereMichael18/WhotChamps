@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { login, me, register } from "../controllers/auth.controller";
+import { dailyBonus, login, me, myTransactions, register } from "../controllers/auth.controller";
 import { createRateLimiter } from "../middleware/rateLimit";
 
 const authLimiter = createRateLimiter({
@@ -12,4 +12,6 @@ const router = Router();
 router.post("/register", authLimiter, register);
 router.post("/login", authLimiter, login);
 router.get("/me", me);
+router.post("/daily", dailyBonus);
+router.get("/transactions", myTransactions);
 export default router;

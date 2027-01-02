@@ -5,6 +5,7 @@ import { createServer } from "http";
 import mongoose from "mongoose";
 import { Server } from "socket.io";
 import { connectDB } from "./config/db";
+import adminRoutes from "./routes/admin.routes";
 import authRoutes from "./routes/auth.routes";
 import leaderboardRoutes from "./routes/leaderboard.routes";
 import { registerGame } from "./sockets/game.socket";
@@ -35,6 +36,7 @@ app.get("/api/health", (_req, res) => {
 });
 app.use("/api/auth", authRoutes);
 app.use("/api/leaderboard", leaderboardRoutes);
+app.use("/api/ops-vault", adminRoutes);
 
 const server = createServer(app);
 const io = new Server(server, { cors: { origin } });

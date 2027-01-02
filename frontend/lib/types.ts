@@ -54,6 +54,9 @@ export type State = {
   ranked?: boolean;
   canPause?: boolean;
   paused?: boolean;
+  stake?: number;
+  pot?: number;
+  lastPayout?: number;
   matchmaking?: boolean;
   matchEndsAt?: number | null;
   turnSeconds?: number;
@@ -107,6 +110,8 @@ export function getCardTag(n: number, rules?: Rules): string | undefined {
   if (n === 14) return r.generalMarket ? "MKT" : undefined;
   return undefined;
 }
+
+export const STAKE_OPTIONS = [0, 250, 500, 1000, 2500] as const;
 
 export const DIFFICULTIES: { id: Difficulty; label: string; desc: string; points: string; color: string }[] = [
   { id: "easy", label: "Easy", desc: "Chill random plays", points: "1 pt", color: "#15803d" },

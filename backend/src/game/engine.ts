@@ -63,6 +63,11 @@ export type Room = {
   turnSeconds?: number; turnEndsAt?: number | null;
   paused?: boolean; pausedRemainingMs?: number | null;
   matchEndsAt?: number | null;
+  mode?: "ai" | "multiplayer" | "random" | "stake";
+  stake?: number;
+  pot?: number;
+  lockedUserIds?: string[];
+  lastPayout?: number;
   timer?: NodeJS.Timeout; turnTimer?: NodeJS.Timeout; matchTimer?: NodeJS.Timeout;
 };
 
@@ -132,7 +137,7 @@ export function start(r: Room): boolean {
   r.players.forEach((p) => { p.hand = []; draw(r, p, rules.startCards); });
   const idx = r.deck.findIndex((c) => !isActiveSpecial(rules, c.n));
   r.pile = r.deck.splice(idx >= 0 ? idx : 0, 1);
-  Object.assign(r, { turn: 0, need: null, pick: 0, pickCard: null, paused: false, pausedRemainingMs: null, matchEndsAt: null, winner: null, lastPoints: undefined, started: true, log: "Game don start." });
+  Object.assign(r, { turn: 0, need: null, pick: 0, pickCard: null, paused: false, pausedRemainingMs: null, matchEndsAt: null, winner: null, lastPoints: undefined, lastPayout: undefined, started: true, log: "Game don start." });
   return true;
 }
 

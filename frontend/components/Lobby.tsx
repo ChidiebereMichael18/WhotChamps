@@ -1,7 +1,16 @@
 "use client";
+import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { PLAYER_AVATARS } from "../lib/avatars";
-import { AuthUser, clearToken, fetchMe, getToken, loginAccount, registerAccount } from "../lib/auth";
+import {
+  AuthUser,
+  claimDailyCoins,
+  clearToken,
+  fetchMe,
+  getToken,
+  loginAccount,
+  registerAccount,
+} from "../lib/auth";
 import { clearActiveSession, saveActiveSession } from "../lib/session";
 import { API, socket } from "../lib/socket";
 import { playClickSound } from "../lib/sound";
@@ -13,6 +22,7 @@ import {
   RULE_META,
   RuleToggleKey,
   Rules,
+  STAKE_OPTIONS,
 } from "../lib/types";
 import Avatar, { AvatarArtwork } from "./Avatar";
 
@@ -33,6 +43,9 @@ export default function Lobby() {
   const [busy, setBusy] = useState(false);
   const [invitedCode, setInvitedCode] = useState<string | null>(null);
   const [joinError, setJoinError] = useState<string | null>(null);
+  const [stake, setStake] = useState<number>(0);
+  const [dailyMsg, setDailyMsg] = useState<string>("");
+  const [dailyBusy, setDailyBusy] = useState(false);
 
   // Simple auth state (Name + Email + Password)
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -162,6 +175,24 @@ export default function Lobby() {
     playClickSound();
     clearToken();
     setUser(null);
+    setStake(0);
+  }
+
+  async function handleDaily() {
+    playClickSound();
+    setDailyBusy(true);
+    setDailyMsg("");
+    const res = await claimDailyCoins();
+    setDailyBusy(false);
+    if (res.error) {
+      setDailyMsg(res.error);
+      return;
+    }
+    if (typeof res.coins === "number") {
+      setUser((prev) => (prev ? { ...prev, coins: res.coins!, lastDailyClaimAt: Date.now() } : prev));
+      setDailyMsg("+500 coins claimed!");
+      setTimeout(() => setDailyMsg(""), 2500);
+    }
   }
 
   function enter(act: "quick" | "ai" | "create" | "join") {
@@ -181,7 +212,16 @@ export default function Lobby() {
     if (!socket.connected) socket.connect();
     socket.emit(
       "enter",
-      { act, name: finalName, code, avatar, difficulty, rules, token: getToken() || undefined },
+      {
+        act,
+        name: finalName,
+        code,
+        avatar,
+        difficulty,
+        rules,
+        stake: act === "create" ? stake : 0,
+        token: getToken() || undefined,
+      },
       (res: { error?: string; sessionId?: string; code?: string }) => {
         setBusy(false);
         if (res?.error) {
@@ -316,6 +356,31 @@ export default function Lobby() {
           )}
         </div>
 
+        {/* Whot Coins Stake Selector (for Create room) */}
+        <div className="stake-box">
+          <div className="stake-head">
+            <span className="field-label" style={{ margin: 0 }}>Room Stake (Whot Coins)</span>
+            {user ? (
+              <span className="coin-pill">🪙 {user.coins.toLocaleString()}</span>
+            ) : (
+              <small className="stake-hint">Sign in to stake</small>
+            )}
+          </div>
+          <div className="stake-opts" role="radiogroup" aria-label="Room coin stake">
+            {STAKE_OPTIONS.map((amt) => (
+              <button
+                key={amt}
+                type="button"
+                className={`stake-btn ${stake === amt ? "selected" : ""}`}
+                disabled={amt > 0 && (!user || user.coins < amt)}
+                onClick={() => { playClickSound(); setStake(amt); }}
+              >
+                {amt === 0 ? "Free" : `🪙 ${amt}`}
+              </button>
+            ))}
+          </div>
+        </div>
+
         <div className="actions-grid">
           <button type="button" className="btn btn-primary" disabled={busy} onClick={() => enter("ai")}>
             Play AI ({difficulty})
@@ -324,7 +389,7 @@ export default function Lobby() {
             Random online
           </button>
           <button type="button" className="btn" disabled={busy} onClick={() => enter("create")}>
-            Create room
+            {stake > 0 ? `Stake 🪙 ${stake}` : "Create room"}
           </button>
         </div>
 
@@ -370,14 +435,35 @@ export default function Lobby() {
         {/* Account / Rank Banner */}
         {user ? (
           <div className="auth-card signed-in">
-            <Avatar avatar={user.avatar || avatar} name={user.name} size={36} />
+            <Avatar avatar={user.avatar || avatar} name={user.name} size={38} />
             <div className="auth-card-info">
-              <strong>{user.name}</strong>
-              <small>{user.points} {user.points === 1 ? "pt" : "pts"} · {user.wins} {user.wins === 1 ? "win" : "wins"}</small>
+              <strong>
+                {user.name}
+                {user.isAdmin && <span className="admin-tag">ADMIN</span>}
+              </strong>
+              <small>
+                🪙 {user.coins.toLocaleString()} · {user.points} {user.points === 1 ? "pt" : "pts"} · {user.wins}W
+              </small>
+              <div className="wallet-row">
+                <button
+                  type="button"
+                  className="mini-btn on"
+                  disabled={dailyBusy}
+                  onClick={handleDaily}
+                >
+                  {dailyBusy ? "..." : "+500 Daily"}
+                </button>
+                {user.isAdmin && (
+                  <Link href="/ops-whot-vault" className="mini-btn" style={{ textDecoration: "none" }}>
+                    🛡️ Admin
+                  </Link>
+                )}
+                <button type="button" className="mini-btn" onClick={signOut}>
+                  Sign out
+                </button>
+              </div>
+              {dailyMsg && <small className="daily-msg">{dailyMsg}</small>}
             </div>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={signOut}>
-              Sign out
-            </button>
           </div>
         ) : (
           <div className="auth-card guest">

@@ -4,8 +4,13 @@ export type AuthUser = {
   name: string;
   email: string;
   avatar: string;
+  coins: number;
+  isAdmin: boolean;
+  lastDailyClaimAt: number | null;
   points: number;
   wins: number;
+  losses?: number;
+  gamesPlayed?: number;
 };
 
 const TOKEN_KEY = "whot_token";
@@ -94,6 +99,22 @@ export async function loginAccount(input: {
     }
     setToken(data.token);
     return { user: data.user };
+  } catch {
+    return { error: "Could not reach server." };
+  }
+}
+
+export async function claimDailyCoins(): Promise<{ coins?: number; nextClaimAt?: number; error?: string }> {
+  const token = getToken();
+  if (!token) return { error: "Sign in first." };
+  try {
+    const res = await fetch(`${API}/api/auth/daily`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const data = (await res.json()) as { coins?: number; nextClaimAt?: number; message?: string };
+    if (!res.ok) return { error: data.message || "Could not claim daily bonus.", nextClaimAt: data.nextClaimAt };
+    return { coins: data.coins, nextClaimAt: data.nextClaimAt };
   } catch {
     return { error: "Could not reach server." };
   }
