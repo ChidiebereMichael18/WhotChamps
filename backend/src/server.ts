@@ -11,11 +11,12 @@ import { registerGame } from "./sockets/game.socket";
 
 const origins = (process.env.CLIENT_URL || "http://localhost:3000")
   .split(",")
-  .map((s) => s.trim())
+  .map((s) => s.trim().replace(/\/+$/, ""))
   .filter(Boolean);
 const origin = origins.length === 1 ? origins[0] : origins;
 
 const app = express();
+app.set("trust proxy", 1);
 app.disable("x-powered-by");
 app.use((_req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");

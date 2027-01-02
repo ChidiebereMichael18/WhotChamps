@@ -2,7 +2,11 @@ import type { Metadata, Viewport } from "next";
 import BuiltByBadge from "../components/BuiltByBadge";
 import "./globals.css";
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+const SITE_URL =
+  process.env.NEXT_PUBLIC_SITE_URL ||
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : "https://whotchamps.vercel.app");
 
 export const viewport: Viewport = {
   themeColor: "#ffc61a",
