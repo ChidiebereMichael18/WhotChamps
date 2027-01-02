@@ -5,7 +5,7 @@ import Avatar from "./Avatar";
 const CREATOR = {
   label: "MIKE",
   name: "Chidiebere Michael",
-  handle: "@ChidiebereMichael18",
+  handle: "@mike",
   bio: "Software engineer crafting apps, tools, and interactive experiences.",
   avatar: "crown",
   github: "https://github.com/ChidiebereMichael18",
