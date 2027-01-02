@@ -158,7 +158,9 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
         } else if (/I need /i.test(s.log)) playSpecialSound("whot");
       }
 
-      announceMove(s.log, { lastCardBy: lastCardSeat?.name ?? null });
+      const myName = s.players[s.me]?.name ?? "";
+      const isMyMove = Boolean(myName && s.log.startsWith(`${myName} `));
+      announceMove(s.log, { lastCardBy: lastCardSeat?.name ?? null, isMyMove });
       // Clear active suggestion after any move happens
       setHintTarget(null);
     }

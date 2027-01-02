@@ -76,7 +76,7 @@ export function speakCallout(text: string, opts?: { interrupt?: boolean; rate?: 
 
 export function announceMove(
   log: string,
-  opts?: { lastCardBy?: string | null; winner?: string | null; iWon?: boolean },
+  opts?: { lastCardBy?: string | null; winner?: string | null; iWon?: boolean; isMyMove?: boolean },
 ) {
   if (opts?.winner) {
     const cleanWinner = opts.winner.replace(/\s+AI$/, "");
@@ -95,26 +95,28 @@ export function announceMove(
 
   const phrases: string[] = [];
 
-  if (/Defended!\s*Pick\s*(\d+)/i.test(log)) {
-    const m = log.match(/Pick\s*(\d+)/i);
-    phrases.push(`Defended! Pick ${m ? m[1] : ""}!`);
-  } else if (/Blocked!/i.test(log)) {
-    phrases.push("Blocked!");
-  } else if (/Pick two/i.test(log)) {
-    phrases.push("Pick two!");
-  } else if (/Pick three/i.test(log)) {
-    phrases.push("Pick three!");
-  } else if (/General market/i.test(log)) {
-    phrases.push("Go market!");
-  } else if (/Hold on/i.test(log)) {
-    phrases.push("Hold on!");
-  } else if (/Suspension/i.test(log)) {
-    phrases.push("Suspension!");
-  } else if (/I need (\w+)/i.test(log)) {
-    const m = log.match(/I need (\w+)/i);
-    if (m) phrases.push(`I need ${m[1]}!`);
-  } else if (/\(time up\)/i.test(log)) {
+  if (/\(time up\)/i.test(log)) {
     phrases.push("Time up!");
+  } else if (!opts?.isMyMove) {
+    if (/Defended!\s*Pick\s*(\d+)/i.test(log)) {
+      const m = log.match(/Pick\s*(\d+)/i);
+      phrases.push(`Defended! Pick ${m ? m[1] : ""}!`);
+    } else if (/Blocked!/i.test(log)) {
+      phrases.push("Blocked!");
+    } else if (/Pick two/i.test(log)) {
+      phrases.push("Pick two!");
+    } else if (/Pick three/i.test(log)) {
+      phrases.push("Pick three!");
+    } else if (/General market/i.test(log)) {
+      phrases.push("Go market!");
+    } else if (/Hold on/i.test(log)) {
+      phrases.push("Hold on!");
+    } else if (/Suspension/i.test(log)) {
+      phrases.push("Suspension!");
+    } else if (/I need (\w+)/i.test(log)) {
+      const m = log.match(/I need (\w+)/i);
+      if (m) phrases.push(`I need ${m[1]}!`);
+    }
   }
 
   if (opts?.lastCardBy) {
