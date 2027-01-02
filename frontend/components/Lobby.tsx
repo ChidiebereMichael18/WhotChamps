@@ -30,6 +30,7 @@ export default function Lobby() {
   const [showRules, setShowRules] = useState(false);
   const [leaders, setLeaders] = useState<Leader[]>([]);
   const [busy, setBusy] = useState(false);
+  const [invitedCode, setInvitedCode] = useState<string | null>(null);
 
   // Simple auth state (Name + Email + Password)
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -65,6 +66,17 @@ export default function Lobby() {
       // ignore storage failures
     }
     loadLeaderboard();
+    // Auto-fill room code when arriving via invite link (?room=ABC123)
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const roomParam = params.get("room")?.trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+      if (roomParam) {
+        setCode(roomParam);
+        setInvitedCode(roomParam);
+      }
+    } catch {
+      // ignore URL errors
+    }
     fetchMe().then((u) => {
       if (u) {
         setUser(u);
@@ -171,6 +183,15 @@ export default function Lobby() {
         if (res?.error) {
           alert(res.error);
           socket.disconnect();
+        } else if (invitedCode) {
+          try {
+            const url = new URL(window.location.href);
+            url.searchParams.delete("room");
+            window.history.replaceState({}, "", url.pathname + url.search);
+          } catch {
+            // ignore
+          }
+          setInvitedCode(null);
         }
       },
     );
@@ -298,6 +319,15 @@ export default function Lobby() {
           </button>
         </div>
 
+        {invitedCode && (
+          <div className="invite-banner">
+            <span>You&apos;re invited to room <strong>{invitedCode}</strong>!</span>
+            <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => enter("join")}>
+              Join now
+            </button>
+          </div>
+        )}
+
         <div className="join-row">
           <input
             className="text-input code-input"
@@ -306,7 +336,12 @@ export default function Lobby() {
             value={code}
             onChange={(e) => setCode(e.target.value.toUpperCase())}
           />
-          <button type="button" className="btn" disabled={busy || !code.trim()} onClick={() => enter("join")}>
+          <button
+            type="button"
+            className={`btn ${invitedCode ? "btn-gold" : ""}`}
+            disabled={busy || !code.trim()}
+            onClick={() => enter("join")}
+          >
             Join room
           </button>
         </div>

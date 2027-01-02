@@ -39,8 +39,10 @@ function getStackLayers(count: number): number {
 }
 
 const MAX_HINTS = 2;
+const QUICK_REACTIONS = ["E don cast!", "No mercy!", "Go market!", "Oya play!", "Last card oh!", "😂", "🔥", "👑"];
 
 type HintTarget = { kind: "card"; index: number } | { kind: "market" } | null;
+type Reaction = { id: string; seat: number; name: string; text: string };
 
 export default function Table({ state: s, onLeave }: { state: State; onLeave: () => void }) {
   const [whot, setWhot] = useState<number | null>(null);
@@ -53,7 +55,12 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
   const [shakeIdx, setShakeIdx] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [timeLeftMs, setTimeLeftMs] = useState<number | null>(null);
+  const [reactions, setReactions] = useState<Record<number, Reaction>>({});
+  const [chatText, setChatText] = useState("");
+  const [deckBump, setDeckBump] = useState(false);
+  const [tablePunch, setTablePunch] = useState(false);
   const noticeTimer = useRef<number | null>(null);
+  const reactionTimers = useRef<Map<number, number>>(new Map());
   const lastTickSec = useRef<number | null>(null);
   const prevRef = useRef<State | null>(null);
 
@@ -99,6 +106,16 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
     }
 
     if (s.log !== prev.log && s.started) {
+      // Trigger tactile deck draw bump & attack punch animations
+      if (s.deckCount < prev.deckCount) {
+        setDeckBump(true);
+        window.setTimeout(() => setDeckBump(false), 320);
+      }
+      if (/Defended!|Pick (two|three)|General market/i.test(s.log)) {
+        setTablePunch(true);
+        window.setTimeout(() => setTablePunch(false), 360);
+      }
+
       // Detect if any player just dropped to 1 card ("Last card!")
       const lastCardSeat = s.players.find(
         (p, idx) => p.cards === 1 && (prev.players[idx]?.cards ?? 0) > 1,
@@ -139,7 +156,36 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
 
   useEffect(() => () => {
     if (noticeTimer.current !== null) window.clearTimeout(noticeTimer.current);
+    reactionTimers.current.forEach((tid) => window.clearTimeout(tid));
   }, []);
+
+  // Silent live reactions & quick chat (no sound played)
+  useEffect(() => {
+    const onReact = (payload: Reaction) => {
+      setReactions((prev) => ({ ...prev, [payload.seat]: payload }));
+      const old = reactionTimers.current.get(payload.seat);
+      if (old !== undefined) window.clearTimeout(old);
+      const tid = window.setTimeout(() => {
+        setReactions((prev) => {
+          if (prev[payload.seat]?.id !== payload.id) return prev;
+          const next = { ...prev };
+          delete next[payload.seat];
+          return next;
+        });
+      }, 3200);
+      reactionTimers.current.set(payload.seat, tid);
+    };
+    socket.on("react", onReact);
+    return () => {
+      socket.off("react", onReact);
+    };
+  }, []);
+
+  function sendReaction(text: string) {
+    const clean = text.trim().slice(0, 48);
+    if (!clean) return;
+    socket.emit("react", { text: clean });
+  }
 
   // Live server-synced countdown timer (15s normal, 20s vs Impossible AI)
   useEffect(() => {
@@ -179,7 +225,7 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
 
   async function shareInvite() {
     playClickSound();
-    const url = typeof window !== "undefined" ? window.location.origin : "";
+    const url = typeof window !== "undefined" ? `${window.location.origin}/?room=${s.code}` : "";
     const text = `Join my Whot Champions table! Room code: ${s.code}`;
     try {
       if (navigator.share) {
@@ -189,7 +235,7 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
     } catch {
       // user cancelled or share unavailable — fallback to clipboard
     }
-    navigator.clipboard?.writeText(`${text} ${url}`).then(() => {
+    navigator.clipboard?.writeText(`${text}\n${url}`).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 1600);
     }).catch(() => {});
@@ -295,6 +341,11 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
           const isMe = i === s.me;
           return (
             <div key={i} className={`seat-pill ${isTurn ? "active" : ""} ${isMe ? "is-me" : ""}`}>
+              {reactions[i] && (
+                <div key={reactions[i].id} className="reaction-bubble" role="status">
+                  {reactions[i].text}
+                </div>
+              )}
               <Avatar avatar={p.avatar} name={p.name} size={36} />
               <div className="seat-meta">
                 <div className="seat-name">
@@ -324,14 +375,14 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
       </div>
 
       {/* Main Oval Table */}
-      <div className={`arena-table ${mine ? "your-turn-table" : ""}`}>
+      <div className={`arena-table ${mine ? "your-turn-table" : ""} ${tablePunch ? "table-punch" : ""}`}>
         {s.top ? (
           <div className="table-center">
             {/* Market Draw Stack */}
             <div className="pile-slot">
               <button
                 type="button"
-                className={`market-stack ${mine ? "clickable" : ""} ${mine && s.pick > 0 ? "danger-pulse" : ""} ${hintTarget?.kind === "market" ? "hint-pulse" : ""}`}
+                className={`market-stack ${mine ? "clickable" : ""} ${deckBump ? "deck-bump" : ""} ${mine && s.pick > 0 ? "danger-pulse" : ""} ${hintTarget?.kind === "market" ? "hint-pulse" : ""}`}
                 onClick={handleMarket}
                 disabled={!mine}
                 aria-label={s.pick > 0 ? `Pick ${s.pick} cards from market` : `Draw from market (${s.deckCount} cards left)`}
@@ -387,7 +438,7 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
                     aria-hidden="true"
                   />
                 ))}
-                <div className="discard-top">
+                <div key={`${s.pileCount}-${s.top.s}-${s.top.n}`} className="discard-top card-slam">
                   <WhotCard card={s.top} large rules={rules} />
                 </div>
               </div>
@@ -552,6 +603,42 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
         </div>
       )}
 
+      {/* Silent Quick Reactions & Chat */}
+      <section className="react-bar" aria-label="Reactions and quick chat">
+        <div className="react-chips">
+          {QUICK_REACTIONS.map((label) => (
+            <button
+              key={label}
+              type="button"
+              className="react-chip"
+              onClick={() => sendReaction(label)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <form
+          className="react-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            sendReaction(chatText);
+            setChatText("");
+          }}
+        >
+          <input
+            className="react-input"
+            placeholder="Say something..."
+            maxLength={48}
+            value={chatText}
+            onChange={(e) => setChatText(e.target.value)}
+            aria-label="Send quick chat message"
+          />
+          <button type="submit" className="btn btn-primary btn-sm" disabled={!chatText.trim()}>
+            Send
+          </button>
+        </form>
+      </section>
+
       {/* Player Hand */}
       {s.hand.length > 0 && (
         <section className="hand-section">
@@ -561,15 +648,16 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
           </div>
           <div className="hand-tray">
             {s.hand.map((c, i) => (
-              <WhotCard
-                key={`${c.s}-${c.n}-${i}`}
-                card={c}
-                rules={rules}
-                canTap={mine}
-                hinted={hintTarget?.kind === "card" && hintTarget.index === i}
-                shaking={shakeIdx === i}
-                onClick={mine ? () => handleCardClick(i) : undefined}
-              />
+              <div key={`${c.s}-${c.n}-${i}`} className="hand-card-slot">
+                <WhotCard
+                  card={c}
+                  rules={rules}
+                  canTap={mine}
+                  hinted={hintTarget?.kind === "card" && hintTarget.index === i}
+                  shaking={shakeIdx === i}
+                  onClick={mine ? () => handleCardClick(i) : undefined}
+                />
+              </div>
             ))}
           </div>
         </section>

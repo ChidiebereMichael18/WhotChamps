@@ -16,8 +16,15 @@ const origins = (process.env.CLIENT_URL || "http://localhost:3000")
 const origin = origins.length === 1 ? origins[0] : origins;
 
 const app = express();
+app.disable("x-powered-by");
+app.use((_req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  next();
+});
 app.use(cors({ origin }));
-app.use(express.json());
+app.use(express.json({ limit: "16kb" }));
 app.get("/api/health", (_req, res) => {
   const dbReady = mongoose.connection.readyState === 1;
   res.status(dbReady ? 200 : 503).json({

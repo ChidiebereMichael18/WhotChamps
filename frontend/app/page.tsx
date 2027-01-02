@@ -1,6 +1,7 @@
 "use client";
 import { ChangeEvent, useEffect, useRef, useState } from "react";
 import Logo from "../components/Logo";
+import HowToPlay from "../components/HowToPlay";
 import Lobby from "../components/Lobby";
 import Table from "../components/Table";
 import { socket } from "../lib/socket";
@@ -34,6 +35,7 @@ export default function Home() {
   const [volume, setVolumeState] = useState(0.32);
   const [customName, setCustomName] = useState("");
   const [musicMenuOpen, setMusicMenuOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
@@ -266,8 +268,19 @@ export default function Home() {
           >
             {muted ? "🔇" : "🔊"}
           </button>
+          <button
+            type="button"
+            className="sound-toggle"
+            onClick={() => { playClickSound(); setHelpOpen(true); }}
+            aria-label="How to play"
+            title="How to play"
+          >
+            <strong style={{ fontSize: 18 }}>?</strong>
+          </button>
         </div>
       </header>
+
+      {helpOpen && <HowToPlay onClose={() => setHelpOpen(false)} />}
 
       {state ? <Table state={state} onLeave={handleLeave} /> : (
         <>

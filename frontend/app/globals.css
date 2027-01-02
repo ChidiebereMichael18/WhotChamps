@@ -1755,7 +1755,7 @@ body {
   }
   .arena-table {
     border-radius: 36px;
-    padding: 22px 14px;
+    padding: 20px 12px;
   }
   .whot-card {
     width: 68px;
@@ -1766,5 +1766,293 @@ body {
   }
   .whot-emblem {
     font-size: 34px;
+  }
+}
+
+/* Invite Banner */
+.invite-banner {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 2.5px solid var(--maroon);
+  background: #fff5c2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+/* Reactions & Floating Speech Bubbles */
+.reaction-bubble {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  background: var(--ink);
+  color: var(--gold);
+  border: 2px solid var(--gold);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 12.5px;
+  font-weight: 900;
+  white-space: nowrap;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
+  animation: bubblePop 3.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  pointer-events: none;
+}
+
+.react-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: rgba(255, 249, 232, 0.65);
+  border: 2px solid rgba(34, 17, 15, 0.16);
+  border-radius: 14px;
+  padding: 8px 10px;
+}
+
+.react-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.react-chip {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 2px solid rgba(34, 17, 15, 0.22);
+  background: #fff;
+  color: var(--ink);
+  font: 800 12px system-ui, sans-serif;
+  cursor: pointer;
+  transition: transform 0.1s ease, background 0.12s ease;
+}
+
+.react-chip:hover {
+  background: var(--gold);
+  border-color: var(--ink);
+  transform: translateY(-1px);
+}
+
+.react-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 200px;
+  justify-content: flex-end;
+}
+
+.react-input {
+  flex: 1;
+  min-width: 120px;
+  max-width: 220px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 2px solid rgba(34, 17, 15, 0.25);
+  background: #fff;
+  color: var(--ink);
+  font: 700 12.5px system-ui, sans-serif;
+}
+
+.react-input:focus {
+  outline: none;
+  border-color: var(--maroon);
+}
+
+/* Card Play & Draw Animations */
+.card-slam {
+  animation: cardSlam 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.deck-bump {
+  animation: deckBump 0.28s ease;
+}
+
+.table-punch {
+  animation: tablePunch 0.34s ease;
+}
+
+.hand-card-slot {
+  animation: dealSlide 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes cardSlam {
+  0% { opacity: 0.4; transform: translateY(-28px) scale(1.18) rotate(-8deg); }
+  100% { opacity: 1; transform: translateY(0) scale(1) rotate(0deg); }
+}
+
+@keyframes deckBump {
+  0% { transform: scale(1); }
+  45% { transform: scale(0.92) translateY(3px); }
+  100% { transform: scale(1); }
+}
+
+@keyframes tablePunch {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  50% { transform: translateX(5px); }
+  75% { transform: translateX(-3px); }
+}
+
+@keyframes dealSlide {
+  from { opacity: 0; transform: translateY(18px) scale(0.94); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes bubblePop {
+  0% { opacity: 0; transform: translateX(-50%) translateY(8px) scale(0.8); }
+  10% { opacity: 1; transform: translateX(-50%) translateY(0) scale(1.04); }
+  18% { transform: translateX(-50%) translateY(0) scale(1); }
+  82% { opacity: 1; transform: translateX(-50%) translateY(-4px) scale(1); }
+  100% { opacity: 0; transform: translateX(-50%) translateY(-16px) scale(0.92); }
+}
+
+/* How to Play Modal */
+.htp-modal {
+  text-align: left;
+  max-height: 88vh;
+  overflow-y: auto;
+  width: min(490px, 100%);
+}
+
+.htp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.htp-head h3 {
+  font-size: 24px;
+}
+
+.htp-intro {
+  margin: 0 0 12px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #4b322d;
+}
+
+.htp-section {
+  margin-top: 12px;
+}
+
+.htp-section h4 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--maroon);
+}
+
+.htp-shapes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.htp-shapes span {
+  background: #fff;
+  border: 2px solid rgba(34, 17, 15, 0.16);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--maroon);
+}
+
+.htp-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.htp-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.htp-code {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: var(--maroon);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+/* Extra-compact phone polish (375px) */
+@media (max-width: 520px) {
+  .app-shell {
+    padding: 8px 10px 24px;
+  }
+  .top-header {
+    gap: 6px;
+  }
+  .brand-group {
+    gap: 8px;
+  }
+  .brand-logo {
+    width: 38px;
+    height: 38px;
+  }
+  .brand-title {
+    font-size: clamp(22px, 6.2vw, 30px);
+  }
+  .audio-controls {
+    gap: 5px;
+  }
+  .sound-toggle {
+    width: 36px;
+    height: 36px;
+    font-size: 16px;
+    border-width: 2px;
+  }
+  .table-center {
+    gap: 20px;
+  }
+  .whot-card {
+    width: 58px;
+    height: 88px;
+    border-width: 2.5px;
+  }
+  .whot-card .shape {
+    font-size: 27px;
+  }
+  .whot-card .whot-emblem {
+    font-size: 28px;
+  }
+  .pip strong {
+    font-size: 13px;
+  }
+  .pip small {
+    font-size: 9px;
+  }
+  .card-tag {
+    font-size: 7.5px;
+    padding: 1.5px 4px;
+  }
+  .react-input {
+    max-width: none;
   }
 }

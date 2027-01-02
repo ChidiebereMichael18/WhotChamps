@@ -183,6 +183,9 @@ export function registerGame(io: Server) {
   io.on("connection", (socket: Socket) => {
     let room: Room | undefined;
     let seat: Seat | undefined;
+    let lastReactAt = 0;
+    let actionCount = 0;
+    let actionWindowStart = 0;
 
     socket.on("enter", async (data, reply) => {
       if (room || typeof reply !== "function") return;
@@ -257,6 +260,12 @@ export function registerGame(io: Server) {
     socket.on("action", (data) => {
       const r = room, p = seat;
       if (!r || !p) return;
+      const now = Date.now();
+      if (now - actionWindowStart > 1000) {
+        actionWindowStart = now;
+        actionCount = 0;
+      }
+      if (++actionCount > 12) return;
       const { act, i, shape, difficulty, rules } = data ?? {};
       let changed = false;
       if (!r.started) {
@@ -279,6 +288,24 @@ export function registerGame(io: Server) {
       armTurnTimer(r);
       send(r);
       runBot(r);
+    });
+
+    socket.on("react", (data) => {
+      const r = room, p = seat;
+      if (!r || !p) return;
+      const now = Date.now();
+      if (now - lastReactAt < 700) return;
+      const raw = typeof data?.text === "string" ? data.text : "";
+      const text = raw.replace(/\s+/g, " ").trim().slice(0, 48);
+      if (!text) return;
+      lastReactAt = now;
+      const payload = {
+        id: `${now}-${randomBytes(3).toString("hex")}`,
+        seat: r.players.indexOf(p),
+        name: p.name,
+        text,
+      };
+      r.players.filter((x) => !x.bot).forEach((x) => io.to(x.id).emit("react", payload));
     });
 
     socket.on("disconnect", () => {
