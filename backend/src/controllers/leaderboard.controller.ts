@@ -3,7 +3,20 @@ import { Player } from "../models/Player";
 
 export async function getLeaderboard(_req: Request, res: Response) {
   try {
-    const players = await Player.find({ email: { $type: "string", $ne: "" } })
+    const adminEmails = (process.env.ADMIN_EMAILS || "")
+      .split(",")
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean);
+
+    const filter: Record<string, unknown> = {
+      email: adminEmails.length
+        ? { $type: "string", $ne: "", $nin: adminEmails }
+        : { $type: "string", $ne: "" },
+      role: { $ne: "admin" },
+      points: { $gt: 0 },
+    };
+
+    const players = await Player.find(filter)
       .sort({ points: -1, wins: -1, name: 1 })
       .limit(10)
       .select("-_id name avatar points wins");

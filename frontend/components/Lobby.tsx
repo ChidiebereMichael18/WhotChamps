@@ -247,6 +247,8 @@ export default function Lobby() {
   }
 
   const activeCount = RULE_META.filter((m) => rules[m.key]).length;
+  const dailyReady =
+    !user?.lastDailyClaimAt || Date.now() - user.lastDailyClaimAt >= 24 * 60 * 60 * 1000;
 
   return (
     <div className="lobby-grid">
@@ -468,11 +470,12 @@ export default function Lobby() {
               <div className="wallet-row">
                 <button
                   type="button"
-                  className="mini-btn on"
-                  disabled={dailyBusy}
+                  className={`mini-btn ${dailyReady ? "on" : ""}`}
+                  disabled={dailyBusy || !dailyReady}
                   onClick={handleDaily}
+                  title={dailyReady ? "Claim +500 free Whot Coins" : "Come back in 24h"}
                 >
-                  {dailyBusy ? "..." : "+500 Daily"}
+                  {dailyBusy ? "..." : dailyReady ? "+500 Daily" : "Claimed ✓"}
                 </button>
                 {user.isAdmin && (
                   <Link href="/ops-whot-vault" className="mini-btn" style={{ textDecoration: "none" }}>
