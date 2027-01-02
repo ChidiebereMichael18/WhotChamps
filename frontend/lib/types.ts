@@ -2,6 +2,8 @@ export type Shape = "circle" | "triangle" | "cross" | "square" | "star";
 export type Difficulty = "easy" | "hard" | "impossible";
 export type Card = { s: Shape | "whot"; n: number };
 
+export type DefendMode = "stack" | "block";
+
 export type Rules = {
   holdOn: boolean;
   pickTwo: boolean;
@@ -9,6 +11,7 @@ export type Rules = {
   suspension: boolean;
   generalMarket: boolean;
   defend: boolean;
+  defendMode?: DefendMode;
   startCards: number;
 };
 
@@ -19,10 +22,11 @@ export const DEFAULT_RULES: Rules = {
   suspension: true,
   generalMarket: true,
   defend: false,
+  defendMode: "stack",
   startCards: 5,
 };
 
-export type RuleToggleKey = Exclude<keyof Rules, "startCards">;
+export type RuleToggleKey = Exclude<keyof Rules, "startCards" | "defendMode">;
 
 export const RULE_META: { key: RuleToggleKey; code: string; label: string; desc: string }[] = [
   { key: "holdOn", code: "1", label: "Hold On", desc: "Play again" },

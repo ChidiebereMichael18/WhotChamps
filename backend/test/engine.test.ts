@@ -303,5 +303,21 @@ describe("Whot engine", () => {
     // Ensure sanitizeRules clamps invalid startCards
     assert.equal(sanitizeRules({ startCards: 99 }).startCards, DEFAULT_RULES.startCards);
     assert.equal(sanitizeRules({ startCards: 7 }).startCards, 7);
+    assert.equal(sanitizeRules({ defendMode: "block" }).defendMode, "block");
+    assert.equal(sanitizeRules({ defendMode: "invalid" }).defendMode, "stack");
+
+    // 1v1 Block (Cancel) mode cancels Pick 2 -> 0 instead of bouncing 4 back
+    const r1v1 = makeRoom(2);
+    r1v1.rules = sanitizeRules({ defend: true, defendMode: "block" });
+    start(r1v1);
+    r1v1.pile = [{ s: "circle", n: 4 }];
+    r1v1.players[0].hand = [{ s: "circle", n: 2 }, { s: "star", n: 3 }];
+    r1v1.players[1].hand = [{ s: "square", n: 2 }, { s: "star", n: 7 }];
+    play(r1v1, r1v1.players[0], 0);
+    assert.equal(r1v1.pick, 2);
+    play(r1v1, r1v1.players[1], 0);
+    assert.equal(r1v1.pick, 0);
+    assert.equal(r1v1.pickCard, null);
+    assert.match(r1v1.log, /Blocked!/);
   });
 });

@@ -635,6 +635,27 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
                   </button>
                 ))}
               </div>
+              {rules.defend && (
+                <div className="start-cards-row">
+                  <span className="start-cards-label">1v1 Defend style:</span>
+                  <div className="start-cards-btns">
+                    <button
+                      type="button"
+                      className={`count-btn wide-btn ${(rules.defendMode ?? "stack") === "stack" ? "selected" : ""}`}
+                      onClick={() => updateRoomRule({ ...rules, defendMode: "stack" })}
+                    >
+                      Stack (2→4)
+                    </button>
+                    <button
+                      type="button"
+                      className={`count-btn wide-btn ${rules.defendMode === "block" ? "selected" : ""}`}
+                      onClick={() => updateRoomRule({ ...rules, defendMode: "block" })}
+                    >
+                      Block (Cancel)
+                    </button>
+                  </div>
+                </div>
+              )}
               <div className="start-cards-row">
                 <span className="start-cards-label">Starting hand:</span>
                 <div className="start-cards-btns">

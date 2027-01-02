@@ -951,6 +951,12 @@ body {
   cursor: pointer;
 }
 
+.count-btn.wide-btn {
+  width: auto;
+  padding: 0 10px;
+  font-size: 11.5px;
+}
+
 .count-btn.selected {
   background: var(--maroon);
   border-color: var(--maroon-dark);

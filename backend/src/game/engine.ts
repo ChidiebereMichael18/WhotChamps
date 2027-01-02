@@ -17,6 +17,8 @@ export type Seat = {
   connected?: boolean;
   reconnectTimer?: NodeJS.Timeout;
 };
+export type DefendMode = "stack" | "block";
+
 export type Rules = {
   holdOn: boolean;
   pickTwo: boolean;
@@ -24,6 +26,7 @@ export type Rules = {
   suspension: boolean;
   generalMarket: boolean;
   defend: boolean;
+  defendMode?: DefendMode;
   startCards: number;
 };
 
@@ -34,16 +37,20 @@ export const DEFAULT_RULES: Rules = {
   suspension: true,
   generalMarket: true,
   defend: false,
+  defendMode: "stack",
   startCards: 5,
 };
 
 export function sanitizeRules(raw: unknown, base: Rules = DEFAULT_RULES): Rules {
   if (!raw || typeof raw !== "object") return { ...base };
   const input = raw as Partial<Record<keyof Rules, unknown>>;
-  const bool = (key: keyof Omit<Rules, "startCards">) =>
+  const bool = (key: "holdOn" | "pickTwo" | "pickThree" | "suspension" | "generalMarket" | "defend") =>
     typeof input[key] === "boolean" ? (input[key] as boolean) : base[key];
   const rawCards = Number(input.startCards);
   const startCards = Number.isInteger(rawCards) && rawCards >= 4 && rawCards <= 7 ? rawCards : base.startCards;
+  const defendMode: DefendMode = input.defendMode === "block" || input.defendMode === "stack"
+    ? input.defendMode
+    : (base.defendMode ?? "stack");
   return {
     holdOn: bool("holdOn"),
     pickTwo: bool("pickTwo"),
@@ -51,6 +58,7 @@ export function sanitizeRules(raw: unknown, base: Rules = DEFAULT_RULES): Rules 
     suspension: bool("suspension"),
     generalMarket: bool("generalMarket"),
     defend: bool("defend"),
+    defendMode,
     startCards,
   };
 }
@@ -172,14 +180,26 @@ export function play(r: Room, p: Seat, i: number, shape?: Shape): Seat | undefin
     r.log += ". Suspension!";
     next(r, 2);
   } else if (c.n === 2 && rules.pickTwo) {
-    r.pick = wasDefending ? r.pick + 2 : 2;
-    r.pickCard = 2;
-    r.log += wasDefending ? `. Defended! Pick ${r.pick}!` : ". Pick two!";
+    if (wasDefending && rules.defendMode === "block" && r.players.length === 2) {
+      r.pick = 0;
+      r.pickCard = null;
+      r.log += ". Blocked!";
+    } else {
+      r.pick = wasDefending ? r.pick + 2 : 2;
+      r.pickCard = 2;
+      r.log += wasDefending ? `. Defended! Pick ${r.pick}!` : ". Pick two!";
+    }
     next(r);
   } else if (c.n === 5 && rules.pickThree) {
-    r.pick = wasDefending ? r.pick + 3 : 3;
-    r.pickCard = 5;
-    r.log += wasDefending ? `. Defended! Pick ${r.pick}!` : ". Pick three!";
+    if (wasDefending && rules.defendMode === "block" && r.players.length === 2) {
+      r.pick = 0;
+      r.pickCard = null;
+      r.log += ". Blocked!";
+    } else {
+      r.pick = wasDefending ? r.pick + 3 : 3;
+      r.pickCard = 5;
+      r.log += wasDefending ? `. Defended! Pick ${r.pick}!` : ". Pick three!";
+    }
     next(r);
   } else {
     r.pickCard = null;

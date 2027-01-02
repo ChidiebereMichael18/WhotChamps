@@ -98,6 +98,8 @@ export function announceMove(
   if (/Defended!\s*Pick\s*(\d+)/i.test(log)) {
     const m = log.match(/Pick\s*(\d+)/i);
     phrases.push(`Defended! Pick ${m ? m[1] : ""}!`);
+  } else if (/Blocked!/i.test(log)) {
+    phrases.push("Blocked!");
   } else if (/Pick two/i.test(log)) {
     phrases.push("Pick two!");
   } else if (/Pick three/i.test(log)) {
