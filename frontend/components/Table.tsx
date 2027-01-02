@@ -61,6 +61,8 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
   const [chatText, setChatText] = useState("");
   const [deckBump, setDeckBump] = useState(false);
   const [tablePunch, setTablePunch] = useState(false);
+  const [gmToast, setGmToast] = useState<string | null>(null);
+  const gmTimer = useRef<number | null>(null);
   const noticeTimer = useRef<number | null>(null);
   const reactionTimers = useRef<Map<number, number>>(new Map());
   const lastTickSec = useRef<number | null>(null);
@@ -134,6 +136,10 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
         else if (/General market/i.test(s.log)) {
           playSpecialSound("market");
           playDrawSound(Math.max(1, s.players.length - 1));
+          const drewMe = (s.players[s.me]?.cards ?? 0) > (prev.players[prev.me]?.cards ?? 0);
+          setGmToast(drewMe ? "GO MARKET! You drew +1 card" : "GO MARKET! Everyone drew +1");
+          if (gmTimer.current !== null) window.clearTimeout(gmTimer.current);
+          gmTimer.current = window.setTimeout(() => setGmToast(null), 2200);
         } else if (/I need /i.test(s.log)) playSpecialSound("whot");
       }
 
@@ -158,6 +164,7 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
 
   useEffect(() => () => {
     if (noticeTimer.current !== null) window.clearTimeout(noticeTimer.current);
+    if (gmTimer.current !== null) window.clearTimeout(gmTimer.current);
     reactionTimers.current.forEach((tid) => window.clearTimeout(tid));
   }, []);
 
@@ -411,6 +418,11 @@ export default function Table({ state: s, onLeave }: { state: State; onLeave: ()
 
       {/* Main Oval Table */}
       <div className={`arena-table ${mine ? "your-turn-table" : ""} ${tablePunch ? "table-punch" : ""}`}>
+        {gmToast && (
+          <div className="gm-toast" role="alert">
+            {gmToast}
+          </div>
+        )}
         {s.top ? (
           <div className="table-center">
             {/* Market Draw Stack */}

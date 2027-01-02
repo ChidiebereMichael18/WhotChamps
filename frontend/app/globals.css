@@ -1137,6 +1137,7 @@ body {
 
 /* Felt Oval Table */
 .arena-table {
+  position: relative;
   background: radial-gradient(ellipse at center, #a42235 0%, var(--maroon) 58%, var(--maroon-dark) 100%);
   color: #fff;
   border: 6px solid #5e0d1a;
@@ -1641,8 +1642,28 @@ body {
   font-weight: 800;
 }
 
+.gm-toast {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+  background: var(--gold);
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  padding: 6px 18px;
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  animation: popIn 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 .hint-btn {
   white-space: nowrap;
+  color: var(--ink);
 }
 
 .hint-btn:disabled {

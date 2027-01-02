@@ -35,11 +35,16 @@ function pickBotName(r: Room, difficulty: Difficulty): string {
 }
 
 const VALID_ENTER_ACTS = new Set(["quick", "ai", "create", "join"]);
-const BOT_DELAY: Record<Difficulty, number> = {
-  easy: 950,
-  hard: 850,
-  impossible: 700,
+const BOT_DELAY_RANGE: Record<Difficulty, [number, number]> = {
+  easy: [1400, 3000],
+  hard: [1300, 2900],
+  impossible: [1200, 2800],
 };
+
+function getBotDelay(difficulty: Difficulty): number {
+  const [min, max] = BOT_DELAY_RANGE[difficulty];
+  return min + randomInt(max - min + 1);
+}
 const AI_POINTS: Record<Difficulty, number> = {
   easy: 1,
   hard: 2,
@@ -174,7 +179,8 @@ export function registerGame(io: Server) {
     if (r.paused) return;
     const active = r.players[r.turn];
     if (!r.started || !active?.bot) return;
-    const delay = BOT_DELAY[active.difficulty ?? "hard"];
+    const extraPause = /General market!/i.test(r.log) ? 900 : 0;
+    const delay = getBotDelay(active.difficulty ?? "hard") + extraPause;
     r.timer = setTimeout(() => {
       if (!r.started || r.paused || !r.players[r.turn]?.bot) return;
       const p = r.players[r.turn];
